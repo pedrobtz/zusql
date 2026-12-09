@@ -24,7 +24,11 @@ expect_split <- function(got, x, spans, info = NULL) {
   expect_identical(attr(got, "start"), spans$start, info = info)
   expect_identical(attr(got, "end"), spans$end, info = info)
   expect_identical(attr(got, "input"), rep(1L, nrow(spans)), info = info)
-  expect_identical(as.vector(got), substr(rep(x, nrow(spans)), spans$start, spans$end), info = info)
+  expect_identical(
+    as.vector(got),
+    substr(rep(x, nrow(spans)), spans$start, spans$end),
+    info = info
+  )
 }
 
 # The functions that read SQL statement by statement or token by token, by

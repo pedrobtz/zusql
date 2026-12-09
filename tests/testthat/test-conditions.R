@@ -70,7 +70,11 @@ test_that("bad arguments are refused", {
   expect_error(zusql_abort(c("a", "b")), "`message`", fixed = TRUE)
   expect_error(zusql_abort(NA_character_), "`message`", fixed = TRUE)
   expect_error(zusql_abort("boom", class = 1L), "`class`", fixed = TRUE)
-  expect_error(zusql_abort("boom", class = NA_character_), "`class`", fixed = TRUE)
+  expect_error(
+    zusql_abort("boom", class = NA_character_),
+    "`class`",
+    fixed = TRUE
+  )
 })
 
 test_that("warnings are zusql_warning, as section 5 says", {

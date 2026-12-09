@@ -6,7 +6,11 @@ test_that("sql_parameters() lists the PARAM tokens of libpg_query's scan fixture
   found <- 0L
   for (i in seq_len(nrow(cases))) {
     lines <- strsplit(cases$tokens[[i]], "\n", fixed = TRUE)[[1]]
-    params <- sub(" = PARAM, NO_KEYWORD$", "", grep(" = PARAM, NO_KEYWORD$", lines, value = TRUE))
+    params <- sub(
+      " = PARAM, NO_KEYWORD$",
+      "",
+      grep(" = PARAM, NO_KEYWORD$", lines, value = TRUE)
+    )
     got <- sql_parameters(cases$input[[i]], "postgres")
     expect_identical(got$text, params, info = cases$input[[i]])
     found <- found + length(params)
@@ -35,7 +39,10 @@ test_that("? and :name are not PostgreSQL placeholders", {
 })
 
 test_that("rows carry the input they come from", {
-  got <- sql_parameters(c("SELECT $1", NA, "SELECT 1", "SELECT $1, $2"), "postgres")
+  got <- sql_parameters(
+    c("SELECT $1", NA, "SELECT 1", "SELECT $1, $2"),
+    "postgres"
+  )
   expect_identical(got$input, c(1L, 4L, 4L))
   expect_identical(got$text, c("$1", "$1", "$2"))
   empty <- sql_parameters(character(), "postgres")

@@ -32,13 +32,18 @@ quietly <- function(expr) {
   })
 }
 raised <- function(expr, class) {
-  tryCatch({
-    expr
-    FALSE
-  }, error = function(e) {
-    if (!inherits(e, class)) stop(e)
-    TRUE
-  })
+  tryCatch(
+    {
+      expr
+      FALSE
+    },
+    error = function(e) {
+      if (!inherits(e, class)) {
+        stop(e)
+      }
+      TRUE
+    }
+  )
 }
 invalid <- rawToChar(as.raw(c(0x53, 0x45, 0x4c, 0xff)))
 Encoding(invalid) <- "bytes"
@@ -49,7 +54,10 @@ if (baseline) {
 
 tokens <- sql_tokens(sql, "postgres")
 check(nrow(tokens) == 27L)
-check(identical(substr(sql[tokens$input], tokens$start, tokens$end), tokens$text))
+check(identical(
+  substr(sql[tokens$input], tokens$start, tokens$end),
+  tokens$text
+))
 check(identical(tokens$text[4L], "'caf\u00e9'"))
 
 stmts <- quietly(sql_statements(sql, "postgres"))
@@ -57,17 +65,28 @@ check(identical(stmts$kind, c("SelectStmt", "InsertStmt", "CreateStmt")))
 check(identical(stmts$is_query, c(TRUE, TRUE, FALSE)))
 check(warned == 1L)
 
-check(identical(quietly(sql_valid(c(sql, bad, NA), "postgres")), c(TRUE, TRUE, FALSE, NA)))
+check(identical(
+  quietly(sql_valid(c(sql, bad, NA), "postgres")),
+  c(TRUE, TRUE, FALSE, NA)
+))
 
 split <- sql_split(c(sql[[1]], bad), "postgres")
-check(identical(as.vector(split), c(
-  "SELECT a, 'caf\u00e9' FROM t WHERE b = $1", "INSERT INTO u VALUES ($2)",
-  "SELECT 1", " SELECT FROM WHERE"
-)))
+check(identical(
+  as.vector(split),
+  c(
+    "SELECT a, 'caf\u00e9' FROM t WHERE b = $1",
+    "INSERT INTO u VALUES ($2)",
+    "SELECT 1",
+    " SELECT FROM WHERE"
+  )
+))
 
 params <- sql_parameters(sql, "postgres")
 check(identical(params$text, c("$1", "$2")))
 
 check(raised(sql_statements(bad, "postgres"), "zusql_parse_error"))
 check(raised(sql_tokens(invalid, "postgres"), "zusql_encoding_error"))
-check(raised(sql_tokens(sql, "postgres", limits = sql_limits(20)), "zusql_limit_error"))
+check(raised(
+  sql_tokens(sql, "postgres", limits = sql_limits(20)),
+  "zusql_limit_error"
+))

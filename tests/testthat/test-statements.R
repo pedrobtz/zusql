@@ -14,7 +14,11 @@ test_that("each statement's kind and offsets are those of libpg_query's parse fi
     expect_identical(got$kind, want$kind, info = x)
     expect_identical(got$stmt, seq_len(nrow(want)), info = x)
     # A length of 0 runs to the end of the input; the fixtures are ASCII.
-    end <- ifelse(want$length == 0L, nchar(x, "bytes"), want$location + want$length)
+    end <- ifelse(
+      want$length == 0L,
+      nchar(x, "bytes"),
+      want$location + want$length
+    )
     expect_identical(got$start, want$location + 1L, info = x)
     expect_identical(got$end, as.integer(end), info = x)
   }
@@ -24,20 +28,38 @@ test_that("is_query is TRUE for the statements PostgreSQL plans as queries", {
   # PostgreSQL's optimizable statements; every other statement is a utility
   # command, EXPLAIN and CREATE TABLE AS of a query included.
   queries <- c(
-    "SELECT 1", "VALUES (1)", "TABLE t", "WITH a AS (SELECT 1) SELECT * FROM a",
-    "INSERT INTO t VALUES (1)", "UPDATE t SET a = 1", "DELETE FROM t",
+    "SELECT 1",
+    "VALUES (1)",
+    "TABLE t",
+    "WITH a AS (SELECT 1) SELECT * FROM a",
+    "INSERT INTO t VALUES (1)",
+    "UPDATE t SET a = 1",
+    "DELETE FROM t",
     "MERGE INTO t USING u ON t.a = u.a WHEN MATCHED THEN DELETE",
     "WITH a AS (SELECT 1) INSERT INTO t SELECT * FROM a"
   )
   utility <- c(
-    "EXPLAIN SELECT 1", "CREATE TABLE t AS SELECT 1", "COPY (SELECT 1) TO STDOUT",
-    "PREPARE p AS SELECT 1", "EXECUTE p", "DECLARE c CURSOR FOR SELECT 1",
-    "CREATE TABLE t (a int)", "SET search_path = a", "SHOW search_path", "BEGIN",
-    "CREATE VIEW v AS SELECT 1", "DO $$ BEGIN END $$", "CALL p()", "VACUUM"
+    "EXPLAIN SELECT 1",
+    "CREATE TABLE t AS SELECT 1",
+    "COPY (SELECT 1) TO STDOUT",
+    "PREPARE p AS SELECT 1",
+    "EXECUTE p",
+    "DECLARE c CURSOR FOR SELECT 1",
+    "CREATE TABLE t (a int)",
+    "SET search_path = a",
+    "SHOW search_path",
+    "BEGIN",
+    "CREATE VIEW v AS SELECT 1",
+    "DO $$ BEGIN END $$",
+    "CALL p()",
+    "VACUUM"
   )
   got <- sql_statements(c(queries, utility), "postgres")
   expect_identical(got$input, seq_along(c(queries, utility)))
-  expect_identical(got$is_query, rep(c(TRUE, FALSE), c(length(queries), length(utility))))
+  expect_identical(
+    got$is_query,
+    rep(c(TRUE, FALSE), c(length(queries), length(utility)))
+  )
 })
 
 test_that("sql_valid() is TRUE for the parse fixtures and FALSE for the error fixtures", {
@@ -47,7 +69,10 @@ test_that("sql_valid() is TRUE for the parse fixtures and FALSE for the error fi
   expect_identical(sql_valid(bad, "postgres"), rep(FALSE, length(bad)))
   # The same inputs, interleaved in one call.
   both <- c(rbind(ok[seq_along(bad)], bad))
-  expect_identical(sql_valid(both, "postgres"), rep(c(TRUE, FALSE), length(bad)))
+  expect_identical(
+    sql_valid(both, "postgres"),
+    rep(c(TRUE, FALSE), length(bad))
+  )
 })
 
 test_that("sql_valid() returns one value per element, NA for NA", {
@@ -69,15 +94,27 @@ test_that("an input the grammar rejects is a zusql_parse_error from sql_statemen
 })
 
 test_that("statements are numbered within each input", {
-  got <- sql_statements(c("SELECT 1; SELECT 2", NA, ";", "SELECT 3"), "postgres")
+  got <- sql_statements(
+    c("SELECT 1; SELECT 2", NA, ";", "SELECT 3"),
+    "postgres"
+  )
   expect_identical(got$input, c(1L, 1L, 4L))
   expect_identical(got$stmt, c(1L, 2L, 1L))
   empty <- sql_statements(character(), "postgres")
-  expect_identical(names(empty), c("input", "stmt", "kind", "is_query", "start", "end"))
+  expect_identical(
+    names(empty),
+    c("input", "stmt", "kind", "is_query", "start", "end")
+  )
   expect_identical(
     vapply(empty, typeof, ""),
-    c(input = "integer", stmt = "integer", kind = "character", is_query = "logical",
-      start = "integer", end = "integer")
+    c(
+      input = "integer",
+      stmt = "integer",
+      kind = "character",
+      is_query = "logical",
+      start = "integer",
+      end = "integer"
+    )
   )
 })
 
@@ -100,7 +137,10 @@ test_that("a WARNING PostgreSQL's parser issues is a zusql_warning, and the resu
       }
     )
     expect_length(seen, 1L)
-    expect_identical(conditionMessage(seen[[1]]), "GLOBAL is deprecated in temporary table creation")
+    expect_identical(
+      conditionMessage(seen[[1]]),
+      "GLOBAL is deprecated in temporary table creation"
+    )
     expect_identical(seen[[1]]$dialect, "postgres")
     expect_identical(seen[[1]]$input, 2L)
     expect_s3_class(seen[[1]], "zusql_warning")
@@ -118,7 +158,10 @@ test_that("each WARNING of an input is its own zusql_warning", {
       invokeRestart("muffleWarning")
     }
   )
-  expect_identical(seen, rep("GLOBAL is deprecated in temporary table creation", 2L))
+  expect_identical(
+    seen,
+    rep("GLOBAL is deprecated in temporary table creation", 2L)
+  )
 })
 
 test_that("an element the parser rejects signals no warning, as libpg_query returns none", {

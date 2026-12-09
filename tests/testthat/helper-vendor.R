@@ -8,7 +8,12 @@ c_tests_env <- new.env(parent = emptyenv())
 skip_if_no_c_toolchain <- function() {
   make <- Sys.which("make")
   testthat::skip_if(!nzchar(make), "no make on the PATH")
-  version <- suppressWarnings(system2(make, "--version", stdout = TRUE, stderr = FALSE))
+  version <- suppressWarnings(system2(
+    make,
+    "--version",
+    stdout = TRUE,
+    stderr = FALSE
+  ))
   testthat::skip_if(
     !any(grepl("GNU Make", version, fixed = TRUE)),
     "make on the PATH is not GNU make, which tests/c/GNUmakefile needs"
@@ -24,8 +29,17 @@ skip_if_no_c_toolchain <- function() {
 
 r_config <- function(var) {
   r <- file.path(R.home("bin"), "R")
-  out <- suppressWarnings(system2(r, c("CMD", "config", var), stdout = TRUE, stderr = FALSE))
-  if (length(out) == 0L || !is.null(attr(out, "status"))) "" else trimws(out[[1]])
+  out <- suppressWarnings(system2(
+    r,
+    c("CMD", "config", var),
+    stdout = TRUE,
+    stderr = FALSE
+  ))
+  if (length(out) == 0L || !is.null(attr(out, "status"))) {
+    ""
+  } else {
+    trimws(out[[1]])
+  }
 }
 
 # Runs `make check` in tests/c once and returns the runners' output lines
@@ -42,10 +56,13 @@ run_c_tests <- function(root) {
   # "Leaving directory" line would follow the runner's own output.
   args <- c(
     "--no-print-directory",
-    "-C", shQuote(file.path(root, "tests", "c")),
-    "-f", shQuote(normalizePath(makeconf, winslash = "/")),
+    "-C",
+    shQuote(file.path(root, "tests", "c")),
+    "-f",
+    shQuote(normalizePath(makeconf, winslash = "/")),
     if (length(user)) c("-f", shQuote(normalizePath(user, winslash = "/"))),
-    "-f", "GNUmakefile",
+    "-f",
+    "GNUmakefile",
     "-j2",
     paste0("BUILD=", shQuote(normalizePath(build, winslash = "/"))),
     "check"
@@ -61,9 +78,18 @@ run_c_tests <- function(root) {
     output = out,
     # The runner's last line, "ok N" or "FAILED k of N"; "" when it did not
     # get that far.
-    summary = utils::tail(c("", grep("^(ok [0-9]+|FAILED [0-9]+ of [0-9]+)$", out, value = TRUE)), 1L),
+    summary = utils::tail(
+      c("", grep("^(ok [0-9]+|FAILED [0-9]+ of [0-9]+)$", out, value = TRUE)),
+      1L
+    ),
     # test_glue's, "glue ok N" or "glue FAILED k of N", after test_vendor's.
-    glue = utils::tail(c("", grep("^glue (ok [0-9]+|FAILED [0-9]+ of [0-9]+)$", out, value = TRUE)), 1L),
+    glue = utils::tail(
+      c(
+        "",
+        grep("^glue (ok [0-9]+|FAILED [0-9]+ of [0-9]+)$", out, value = TRUE)
+      ),
+      1L
+    ),
     fails = grep("^FAIL ", out, value = TRUE),
     stdout = captured("captured-stdout"),
     stderr = captured("captured-stderr")
@@ -78,8 +104,12 @@ c_tests_report <- function(res) {
     c(
       sprintf("make check exited with status %s", res$status),
       utils::tail(res$output, 40),
-      if (length(res$stderr)) c("-- captured stderr:", utils::head(res$stderr, 40)),
-      if (length(res$stdout)) c("-- captured stdout:", utils::head(res$stdout, 40))
+      if (length(res$stderr)) {
+        c("-- captured stderr:", utils::head(res$stderr, 40))
+      },
+      if (length(res$stdout)) {
+        c("-- captured stdout:", utils::head(res$stdout, 40))
+      }
     ),
     collapse = "\n"
   )
@@ -108,7 +138,11 @@ so_symbols <- function(path, undefined) {
   }
   fields <- strsplit(trimws(out), "[[:space:]]+")
   name <- vapply(fields, function(f) f[[length(f)]], "")
-  type <- vapply(fields, function(f) if (length(f) >= 2L) f[[length(f) - 1L]] else "U", "")
+  type <- vapply(
+    fields,
+    function(f) if (length(f) >= 2L) f[[length(f) - 1L]] else "U",
+    ""
+  )
   if (!undefined) {
     # Linker-made markers, not code: absolute symbols and the section ends.
     keep <- type != "A" &

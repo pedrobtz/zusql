@@ -18,7 +18,10 @@ test_that("substr(x, start, end) is each token's text on non-ASCII input", {
 test_that("substr(x, start, end) is each statement's text on non-ASCII input", {
   x <- non_ascii()
   got <- sql_split(x, "postgres")
-  expect_identical(substr(x[attr(got, "input")], attr(got, "start"), attr(got, "end")), as.vector(got))
+  expect_identical(
+    substr(x[attr(got, "input")], attr(got, "start"), attr(got, "end")),
+    as.vector(got)
+  )
   stmts <- sql_statements(x, "postgres")
   expect_identical(stmts$start, attr(got, "start"))
   expect_identical(stmts$end, attr(got, "end"))
@@ -40,7 +43,10 @@ test_that("substr(x, start, end) is each placeholder on non-ASCII input", {
 
 test_that("a parse error's position counts characters", {
   # "t" is the 17th character and the 18th byte.
-  cnd <- expect_error(sql_statements("SELECT '\u00e9' FORM t", "postgres"), class = "zusql_parse_error")
+  cnd <- expect_error(
+    sql_statements("SELECT '\u00e9' FORM t", "postgres"),
+    class = "zusql_parse_error"
+  )
   expect_identical(cnd$position, 17L)
 })
 
@@ -53,8 +59,17 @@ test_that("a string marked latin1 is read as the same characters", {
 
 test_that("invalid UTF-8 is a zusql_encoding_error naming the input and byte", {
   bad <- bytes_string(c(charToRaw("SELECT '"), as.raw(0xC3), charToRaw("'")))
-  for (f in list(sql_tokens, sql_parameters, sql_statements, sql_valid, sql_split)) {
-    cnd <- expect_error(f(c("SELECT 1", bad), "postgres"), class = "zusql_encoding_error")
+  for (f in list(
+    sql_tokens,
+    sql_parameters,
+    sql_statements,
+    sql_valid,
+    sql_split
+  )) {
+    cnd <- expect_error(
+      f(c("SELECT 1", bad), "postgres"),
+      class = "zusql_encoding_error"
+    )
     expect_identical(cnd$input, 2L)
     expect_identical(cnd$byte, 9)
   }
@@ -63,24 +78,53 @@ test_that("invalid UTF-8 is a zusql_encoding_error naming the input and byte", {
 test_that("UTF-8 is refused exactly where R's validUTF8() refuses it", {
   # RFC 3629's boundaries, then a seeded sample of short byte strings.
   boundaries <- list(
-    0x7F, 0x80, 0xBF, 0xC0, 0xC1, c(0xC2, 0x80), c(0xDF, 0xBF), c(0xC2, 0x7F), c(0xC2, 0xC0),
-    c(0xE0, 0x9F, 0x80), c(0xE0, 0xA0, 0x80), c(0xED, 0x9F, 0xBF), c(0xED, 0xA0, 0x80),
-    c(0xEF, 0xBF, 0xBF), c(0xE1, 0x80), c(0xF0, 0x8F, 0xBF, 0xBF), c(0xF0, 0x90, 0x80, 0x80),
-    c(0xF4, 0x8F, 0xBF, 0xBF), c(0xF4, 0x90, 0x80, 0x80), c(0xF5, 0x80, 0x80, 0x80),
-    c(0xF1, 0x80, 0x80), c(0xF1, 0x80, 0x80, 0x7F), 0xFE, 0xFF
+    0x7F,
+    0x80,
+    0xBF,
+    0xC0,
+    0xC1,
+    c(0xC2, 0x80),
+    c(0xDF, 0xBF),
+    c(0xC2, 0x7F),
+    c(0xC2, 0xC0),
+    c(0xE0, 0x9F, 0x80),
+    c(0xE0, 0xA0, 0x80),
+    c(0xED, 0x9F, 0xBF),
+    c(0xED, 0xA0, 0x80),
+    c(0xEF, 0xBF, 0xBF),
+    c(0xE1, 0x80),
+    c(0xF0, 0x8F, 0xBF, 0xBF),
+    c(0xF0, 0x90, 0x80, 0x80),
+    c(0xF4, 0x8F, 0xBF, 0xBF),
+    c(0xF4, 0x90, 0x80, 0x80),
+    c(0xF5, 0x80, 0x80, 0x80),
+    c(0xF1, 0x80, 0x80),
+    c(0xF1, 0x80, 0x80, 0x7F),
+    0xFE,
+    0xFF
   )
   withr::local_seed(20261209)
-  sample <- replicate(300, sample(c(0x20:0x7E, 0x80:0xFF), sample(1:6, 1), replace = TRUE), simplify = FALSE)
+  sample <- replicate(
+    300,
+    sample(c(0x20:0x7E, 0x80:0xFF), sample(1:6, 1), replace = TRUE),
+    simplify = FALSE
+  )
   for (bytes in c(boundaries, sample)) {
     s <- bytes_string(c(charToRaw("SELECT '"), as.raw(bytes), charToRaw("'")))
     valid <- validUTF8(s)
-    cnd <- tryCatch(sql_valid(s, "postgres"), zusql_encoding_error = function(cnd) cnd)
+    cnd <- tryCatch(
+      sql_valid(s, "postgres"),
+      zusql_encoding_error = function(cnd) cnd
+    )
     info <- paste(sprintf("%02X", bytes), collapse = " ")
     expect_identical(inherits(cnd, "zusql_encoding_error"), !valid, info = info)
     if (!valid) {
       # The first bad byte: one past the longest prefix R calls valid.
       raw <- charToRaw(s)
-      prefix <- max(Filter(function(k) validUTF8(rawToChar(raw[seq_len(k)])), 0:length(raw)))
+      prefix <- max(Filter(
+        function(k) validUTF8(rawToChar(raw[seq_len(k)])),
+        0:length(raw)
+      ))
       expect_identical(cnd$byte, prefix + 1, info = info)
     }
   }

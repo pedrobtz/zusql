@@ -44,12 +44,21 @@ print.zusql_limits <- function(x, ...) {
 # unchanged rather than as NA. A plain zusql_error: a bad limit is a bad
 # argument, not an input over a limit.
 check_limit <- function(value, name, upper, call = sys.call(-1L)) {
-  ok <- (is.double(value) || is.integer(value)) && is.null(dim(value)) &&
-    length(value) == 1L && !is.na(value) && is.finite(value) &&
-    value >= 1 && value <= upper && value == trunc(value)
+  ok <- (is.double(value) || is.integer(value)) &&
+    is.null(dim(value)) &&
+    length(value) == 1L &&
+    !is.na(value) &&
+    is.finite(value) &&
+    value >= 1 &&
+    value <= upper &&
+    value == trunc(value)
   if (!ok) {
     zusql_abort(
-      sprintf("`%s` must be a single whole number from 1 to %.0f.", name, upper),
+      sprintf(
+        "`%s` must be a single whole number from 1 to %.0f.",
+        name,
+        upper
+      ),
       call = call
     )
   }
@@ -58,8 +67,11 @@ check_limit <- function(value, name, upper, call = sys.call(-1L)) {
 
 # `limits`, checked again: a zusql_limits object is a list anyone can edit.
 check_limits <- function(limits, call = NULL) {
-  if (!inherits(limits, "zusql_limits") || !is.list(limits) ||
-    !identical(names(limits), "max_bytes")) {
+  if (
+    !inherits(limits, "zusql_limits") ||
+      !is.list(limits) ||
+      !identical(names(limits), "max_bytes")
+  ) {
     zusql_abort("`limits` must be made by sql_limits().", call = call)
   }
   do.call(sql_limits, unclass(limits))

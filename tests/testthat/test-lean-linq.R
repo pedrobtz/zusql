@@ -14,24 +14,46 @@ test_that("the corpus is lean-linq's 405 cases at the commit SOURCE records", {
   expect_identical(wire$name, pg$name)
   expect_identical(wire$params, pg$params)
   source <- readLines(testthat::test_path("fixtures", "lean-linq", "SOURCE"))
-  expect_match(source[[1]], "^lean-linq commit 96093f6054838b2654a2391e4ab67e89caccd0b8 ")
+  expect_match(
+    source[[1]],
+    "^lean-linq commit 96093f6054838b2654a2391e4ab67e89caccd0b8 "
+  )
 })
 
 test_that("the copied files are the ones SOURCE lists", {
-  skip_if_not(exists("sha256sum", envir = asNamespace("tools")), "tools::sha256sum() needs R 4.5")
+  skip_if_not(
+    exists("sha256sum", envir = asNamespace("tools")),
+    "tools::sha256sum() needs R 4.5"
+  )
   dir <- testthat::test_path("fixtures", "lean-linq")
   lines <- readLines(file.path(dir, "SOURCE"))
   lines <- grep("^[0-9a-f]{64}  ", lines, value = TRUE)
-  sums <- stats::setNames(substr(lines, 1L, 64L), basename(substr(lines, 67L, 1000L)))
+  sums <- stats::setNames(
+    substr(lines, 1L, 64L),
+    basename(substr(lines, 67L, 1000L))
+  )
   for (f in c("postgres.golden", "sqlite.golden", "LICENSE")) {
-    expect_identical(unname(tools::sha256sum(file.path(dir, f))), sums[[f]], info = f)
+    expect_identical(
+      unname(tools::sha256sum(file.path(dir, f))),
+      sums[[f]],
+      info = f
+    )
   }
 })
 
 test_that("the fixture script pins the commit SOURCE records", {
   root <- skip_if_no_source()
-  script <- readLines(file.path(root, "tools", "vendor", "lean-linq-fixtures.R"))
-  pin <- sub("^pin <- \"([0-9a-f]+)\"$", "\\1", grep("^pin <- ", script, value = TRUE))
+  script <- readLines(file.path(
+    root,
+    "tools",
+    "vendor",
+    "lean-linq-fixtures.R"
+  ))
+  pin <- sub(
+    "^pin <- \"([0-9a-f]+)\"$",
+    "\\1",
+    grep("^pin <- ", script, value = TRUE)
+  )
   source <- readLines(testthat::test_path("fixtures", "lean-linq", "SOURCE"))
   expect_identical(pin, "96093f6054838b2654a2391e4ab67e89caccd0b8")
   expect_match(source[[1]], paste0(" ", pin, " "), fixed = TRUE)
@@ -41,7 +63,10 @@ test_that("every lean-linq PostgreSQL case is valid PostgreSQL", {
   wire <- read_lean_linq("postgres-wire.tsv")
   valid <- sql_valid(wire$sql, "postgres")
   expect_identical(wire$name[!valid], character())
-  expect_identical(sql_statements(wire$sql, "postgres")$input, seq_len(nrow(wire)))
+  expect_identical(
+    sql_statements(wire$sql, "postgres")$input,
+    seq_len(nrow(wire))
+  )
 })
 
 test_that("sql_parameters() finds $1 to $n for a case's n bindings", {

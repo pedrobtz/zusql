@@ -64,7 +64,10 @@ names(sums) <- files
 changed <- names(mirrored)[sums[names(mirrored)] != mirrored]
 if (length(changed) > 0L) {
   stop(
-    "lean-linq changed ", paste(changed, collapse = " and "), " at ", pin,
+    "lean-linq changed ",
+    paste(changed, collapse = " and "),
+    " at ",
+    pin,
     ": check the rewrite below (and zulinq's) against it, then update `mirrored`.",
     call. = FALSE
   )
@@ -157,21 +160,34 @@ read_golden <- function(path) {
 }
 
 pg <- read_golden(local[["Tests/golden/postgres.golden"]])
-wire <- vapply(pg$fields, function(f) {
-  names <- param_names(f[[3]])
-  entries <- stats::setNames(paste0("$", seq_along(names)), names)
-  paste(f[[1]], rewrite_params(f[[2]], entries), f[[3]], sep = "\t")
-}, "")
+wire <- vapply(
+  pg$fields,
+  function(f) {
+    names <- param_names(f[[3]])
+    entries <- stats::setNames(paste0("$", seq_along(names)), names)
+    paste(f[[1]], rewrite_params(f[[2]], entries), f[[3]], sep = "\t")
+  },
+  ""
+)
 
 unlink(out, recursive = TRUE)
 dir.create(out, recursive = TRUE)
-file.copy(local[["Tests/golden/postgres.golden"]], file.path(out, "postgres.golden"))
-file.copy(local[["Tests/golden/sqlite.golden"]], file.path(out, "sqlite.golden"))
+file.copy(
+  local[["Tests/golden/postgres.golden"]],
+  file.path(out, "postgres.golden")
+)
+file.copy(
+  local[["Tests/golden/sqlite.golden"]],
+  file.path(out, "sqlite.golden")
+)
 file.copy(local[["LICENSE"]], file.path(out, "LICENSE"))
 con <- file(file.path(out, "postgres-wire.tsv"), "wb")
 writeLines(
   c(
-    sprintf("# lean-linq %s, Tests/golden/postgres.golden with `:name` rewritten to `$k`", pin),
+    sprintf(
+      "# lean-linq %s, Tests/golden/postgres.golden with `:name` rewritten to `$k`",
+      pin
+    ),
     "# as LeanLinq/Driver/Postgres.lean's toWire does (tools/vendor/lean-linq-fixtures.R).",
     "# Written by tools/vendor/lean-linq-fixtures.R: do not edit.",
     "name\tsql\tparams",
@@ -186,7 +202,11 @@ writeLines(
   c(
     sprintf(
       "lean-linq commit %s (%s, lean-toolchain %s), from https://github.com/%s/tree/%s",
-      pin, pin_date, toolchain, repo, pin
+      pin,
+      pin_date,
+      toolchain,
+      repo,
+      pin
     ),
     "Written by tools/vendor/lean-linq-fixtures.R; licence: lean-linq's (MIT,",
     "LICENSE beside this file). Pinned by design D31 and shared with zulinq",
@@ -198,6 +218,8 @@ writeLines(
 )
 for (f in c("postgres.golden", "sqlite.golden", "postgres-wire.tsv")) {
   n <- length(readLines(file.path(out, f), warn = FALSE))
-  if (f == "postgres-wire.tsv") n <- n - 4L
+  if (f == "postgres-wire.tsv") {
+    n <- n - 4L
+  }
   cat(sprintf("%s: %d cases\n", file.path(out, f), n))
 }

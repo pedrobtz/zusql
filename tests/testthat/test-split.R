@@ -9,7 +9,12 @@ test_that("sql_split() gives the parser's offsets from libpg_query's split fixtu
   for (i in seq_len(nrow(cases))) {
     x <- cases$input[[i]]
     expect_true(sql_valid(x, "postgres"), info = x)
-    expect_split(sql_split(x, "postgres"), x, split_spans(cases$parser[[i]]), info = x)
+    expect_split(
+      sql_split(x, "postgres"),
+      x,
+      split_spans(cases$parser[[i]]),
+      info = x
+    )
   }
 })
 
@@ -23,7 +28,12 @@ test_that("input the parser rejects is split by the scanner, as the fixtures giv
   for (i in seq_len(nrow(cases))) {
     x <- gsub("SELECT", "DELETE", cases$input[[i]], fixed = TRUE)
     expect_false(sql_valid(x, "postgres"), info = x)
-    expect_split(sql_split(x, "postgres"), x, split_spans(cases$scanner[[i]]), info = x)
+    expect_split(
+      sql_split(x, "postgres"),
+      x,
+      split_spans(cases$scanner[[i]]),
+      info = x
+    )
   }
 })
 
@@ -47,9 +57,19 @@ test_that("a ; inside a string, a quoted name, a dollar quote or a comment does 
   got <- sql_split(x, "postgres")
   expect_identical(
     as.vector(got),
-    c("SELECT ';'", "SELECT \";\"", "SELECT $$;$$", "SELECT 1 /* ; */", "SELECT 2 -- ;\n", "SELECT 3")
+    c(
+      "SELECT ';'",
+      "SELECT \";\"",
+      "SELECT $$;$$",
+      "SELECT 1 /* ; */",
+      "SELECT 2 -- ;\n",
+      "SELECT 3"
+    )
   )
-  expect_identical(as.vector(got), substr(rep(x, 6L), attr(got, "start"), attr(got, "end")))
+  expect_identical(
+    as.vector(got),
+    substr(rep(x, 6L), attr(got, "start"), attr(got, "end"))
+  )
 })
 
 test_that("each statement comes with the input it belongs to", {
@@ -62,7 +82,10 @@ test_that("each statement comes with the input it belongs to", {
 })
 
 test_that("input neither the parser nor the scanner reads is a zusql_parse_error", {
-  cnd <- expect_error(sql_split("SELECT 1; SELECT 'open", "postgres"), class = "zusql_parse_error")
+  cnd <- expect_error(
+    sql_split("SELECT 1; SELECT 'open", "postgres"),
+    class = "zusql_parse_error"
+  )
   expect_identical(cnd$input, 1L)
   expect_identical(cnd$position, 18L)
 })

@@ -29,15 +29,21 @@ read_pg_fixture <- function(name) {
 fixture_unescape <- function(s) {
   m <- gregexpr("\\\\(x[0-9A-Fa-f]{2}|[ntr\\\\])", s, perl = TRUE)
   regmatches(s, m) <- lapply(regmatches(s, m), function(esc) {
-    vapply(esc, function(e) {
-      switch(substr(e, 2, 2),
-        n = "\n",
-        t = "\t",
-        r = "\r",
-        "\\" = "\\",
-        x = rawToChar(as.raw(strtoi(substr(e, 3, 4), 16L)))
-      )
-    }, "", USE.NAMES = FALSE)
+    vapply(
+      esc,
+      function(e) {
+        switch(
+          substr(e, 2, 2),
+          n = "\n",
+          t = "\t",
+          r = "\r",
+          "\\" = "\\",
+          x = rawToChar(as.raw(strtoi(substr(e, 3, 4), 16L)))
+        )
+      },
+      "",
+      USE.NAMES = FALSE
+    )
   })
   s
 }
@@ -48,7 +54,11 @@ split_spans <- function(offsets) {
   if (!nzchar(offsets)) {
     return(data.frame(start = integer(), end = integer()))
   }
-  parts <- strsplit(strsplit(offsets, ";", fixed = TRUE)[[1]], ",", fixed = TRUE)
+  parts <- strsplit(
+    strsplit(offsets, ";", fixed = TRUE)[[1]],
+    ",",
+    fixed = TRUE
+  )
   loc <- as.integer(sub("^loc=", "", vapply(parts, `[`, "", 1L)))
   len <- as.integer(sub("^len=", "", vapply(parts, `[`, "", 2L)))
   data.frame(start = loc + 1L, end = loc + len)
@@ -83,7 +93,9 @@ lean_linq_names <- function(params) {
   if (!nzchar(params)) {
     return(character())
   }
-  m <- regmatches(params, gregexpr("(^|; ):[A-Za-z_][A-Za-z0-9_]*=", params))[[1]]
+  m <- regmatches(params, gregexpr("(^|; ):[A-Za-z_][A-Za-z0-9_]*=", params))[[
+    1
+  ]]
   sub("=$", "", sub("^; ", "", m))
 }
 

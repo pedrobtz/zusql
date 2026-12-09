@@ -8,8 +8,18 @@ test_that("sql_tokens() gives libpg_query's scan fixtures, token for token", {
   expect_gt(nrow(cases), 0L)
   for (i in seq_len(nrow(cases))) {
     toks <- sql_tokens(cases$input[[i]], "postgres")
-    got <- paste0(toks$text, " = ", toks$token, ", ", toks$keyword, "\n", collapse = "")
-    if (nrow(toks) == 0L) got <- ""
+    got <- paste0(
+      toks$text,
+      " = ",
+      toks$token,
+      ", ",
+      toks$keyword,
+      "\n",
+      collapse = ""
+    )
+    if (nrow(toks) == 0L) {
+      got <- ""
+    }
     expect_identical(got, cases$tokens[[i]], info = cases$input[[i]])
     expect_identical(
       substr(rep(cases$input[[i]], nrow(toks)), toks$start, toks$end),
@@ -21,11 +31,14 @@ test_that("sql_tokens() gives libpg_query's scan fixtures, token for token", {
 
 test_that("all the scan fixtures in one call give the same rows, numbered by input", {
   cases <- read_pg_fixture("scan")
-  one_by_one <- do.call(rbind, lapply(seq_len(nrow(cases)), function(i) {
-    toks <- sql_tokens(cases$input[[i]], "postgres")
-    toks$input <- rep(i, nrow(toks))
-    toks
-  }))
+  one_by_one <- do.call(
+    rbind,
+    lapply(seq_len(nrow(cases)), function(i) {
+      toks <- sql_tokens(cases$input[[i]], "postgres")
+      toks$input <- rep(i, nrow(toks))
+      toks
+    })
+  )
   together <- sql_tokens(cases$input, "postgres")
   rownames(one_by_one) <- NULL
   expect_identical(together, one_by_one)
@@ -37,7 +50,13 @@ test_that("a token is a keyword exactly when PostgreSQL gives it a keyword categ
   expect_identical(toks$class == "keyword", toks$keyword != "NO_KEYWORD")
   expect_setequal(
     unique(toks$keyword),
-    c("NO_KEYWORD", "UNRESERVED_KEYWORD", "COL_NAME_KEYWORD", "TYPE_FUNC_NAME_KEYWORD", "RESERVED_KEYWORD")
+    c(
+      "NO_KEYWORD",
+      "UNRESERVED_KEYWORD",
+      "COL_NAME_KEYWORD",
+      "TYPE_FUNC_NAME_KEYWORD",
+      "RESERVED_KEYWORD"
+    )
   )
 })
 
@@ -56,10 +75,35 @@ test_that("each other token takes the class PostgreSQL's lexical structure gives
   class_of <- function(text) unique(toks$class[toks$text == text])
   expected <- list(
     identifier = c("a", "\"Quoted\"", "U&\"d\\0061t\""),
-    string = c("'str'", "$$dollar$$", "E'esc'", "B'101'", "X'1F'", "U&'d\\0061t'"),
+    string = c(
+      "'str'",
+      "$$dollar$$",
+      "E'esc'",
+      "B'101'",
+      "X'1F'",
+      "U&'d\\0061t'"
+    ),
     number = c("42", "4.2", "1e3"),
     parameter = "$1",
-    operator = c("::", ":=", "=>", "<=", ">=", "<>", "!=", "~~", "+", "-", "*", "/", "%", "^", "<", ">", "="),
+    operator = c(
+      "::",
+      ":=",
+      "=>",
+      "<=",
+      ">=",
+      "<>",
+      "!=",
+      "~~",
+      "+",
+      "-",
+      "*",
+      "/",
+      "%",
+      "^",
+      "<",
+      ">",
+      "="
+    ),
     punctuation = c(",", "(", ")", "[", "]", ":", ".", ";"),
     comment = c("/* block */", "-- line")
   )
@@ -75,7 +119,10 @@ test_that("comments are tokens and whitespace is not", {
   x <- "  SELECT\t1 /* c */\n-- d\n"
   toks <- sql_tokens(x, "postgres")
   expect_identical(toks$text, c("SELECT", "1", "/* c */", "-- d"))
-  expect_identical(toks$token, c("SELECT", "ICONST", "C_COMMENT", "SQL_COMMENT"))
+  expect_identical(
+    toks$token,
+    c("SELECT", "ICONST", "C_COMMENT", "SQL_COMMENT")
+  )
 })
 
 test_that("tokens come out for SQL the grammar rejects", {
@@ -92,8 +139,14 @@ test_that("input the scanner cannot read is a zusql_parse_error with its positio
   expect_identical(cnd$input, 2L)
   # The string opens at character 8: the e-acute before it is one character.
   expect_identical(cnd$position, 8L)
-  expect_error(sql_tokens("SELECT /* open", "postgres"), class = "zusql_parse_error")
-  expect_error(sql_tokens("SELECT \"open", "postgres"), class = "zusql_parse_error")
+  expect_error(
+    sql_tokens("SELECT /* open", "postgres"),
+    class = "zusql_parse_error"
+  )
+  expect_error(
+    sql_tokens("SELECT \"open", "postgres"),
+    class = "zusql_parse_error"
+  )
 })
 
 test_that("NA elements have no rows and empty input has none", {
@@ -108,8 +161,15 @@ test_that("NA elements have no rows and empty input has none", {
   )
   expect_identical(
     vapply(empty, typeof, ""),
-    c(input = "integer", start = "integer", end = "integer", text = "character",
-      class = "character", token = "character", keyword = "character")
+    c(
+      input = "integer",
+      start = "integer",
+      end = "integer",
+      text = "character",
+      class = "character",
+      token = "character",
+      keyword = "character"
+    )
   )
 })
 
@@ -122,5 +182,8 @@ test_that("x that is not a character vector is refused", {
 test_that("attributes of x do not reach the result", {
   x <- c(a = "SELECT 1", b = "SELECT 2")
   expect_identical(sql_tokens(x, "postgres"), sql_tokens(unname(x), "postgres"))
-  expect_identical(sql_tokens(I(x), "postgres"), sql_tokens(unname(x), "postgres"))
+  expect_identical(
+    sql_tokens(I(x), "postgres"),
+    sql_tokens(unname(x), "postgres")
+  )
 })
