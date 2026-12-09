@@ -17,7 +17,7 @@ release.
 
 | Stage | Title | CI | Issue | Pull request | Done |
 | --- | --- | --- | --- | --- | --- |
-| 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zusql/issues/2) | | |
+| 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zusql/issues/2) | [#21](https://github.com/pedrobtz/zusql/pull/21) | 2026-12-09 |
 | 1 | [Vendoring libpg_query and Windows](#stage-1--vendoring-libpg_query-and-windows) | full | [#3](https://github.com/pedrobtz/zusql/issues/3) | | |
 | 2 | [Shared layer and PostgreSQL tokens](#stage-2--shared-layer-and-postgresql-tokens) | quick | [#4](https://github.com/pedrobtz/zusql/issues/4) | | |
 | 3 | [PostgreSQL parse and node table](#stage-3--postgresql-parse-and-node-table) | full | [#5](https://github.com/pedrobtz/zusql/issues/5) | | |
@@ -82,6 +82,12 @@ declares what the package must check.
   issue.
 - `test-conditions.R` exists, compares against §5's classes, and was
   seen to fail before the constructor existed.
+
+**Tuning, 2026-12-09.** The first quick run took 6 min 9 s on `clang23`,
+5 min 11 s of it installing the Suggests from source on R-devel. The
+`R-CMD-check` caller now sets `pre-install: Rscript tools/ci-binaries.R`,
+which installs the Suggests as R-universe binaries, as the r-actions README
+describes. `quick-containers` is unchanged.
 
 **Design.** [§3](design.md#3-position-in-the-zu-family) (family rules),
 [§5](design.md#5-public-r-api-proposed) (conditions).

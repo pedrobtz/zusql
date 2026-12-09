@@ -14,7 +14,10 @@ concurrency:
 
 jobs:
   coverage:
-    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@v1
+    # Pinned to a commit, not to @v1: this job runs with a repository write
+    # token, and a tag is mutable. Update deliberately, with the tag it
+    # corresponds to.
+    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@996ffe8fba4bc91e38fbb89c1f7f4271df375505 # v1.55.0 (the v1 tag)
     with:
       badge-branch: gh-pages
       badge-path: badges/coverage.svg

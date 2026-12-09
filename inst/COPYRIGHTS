@@ -1,0 +1,14 @@
+Copyright holders of zusql
+==========================
+
+zusql itself: Copyright (c) 2026 the zusql authors, under the MIT licence
+(see LICENSE and LICENSE.md). The maintainer is listed with the cph role in
+DESCRIPTION.
+
+Vendored third-party sources
+----------------------------
+
+None yet. This file is completed as each library is vendored, from Stage 1
+of the roadmap (.agents/roadmap.md) onward: one entry per library, with its
+version, source, copyright holders and licence, and a matching cph entry in
+DESCRIPTION.
