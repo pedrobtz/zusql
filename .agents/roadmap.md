@@ -164,6 +164,10 @@ token-level functions answer for PostgreSQL.
   to data frames, invalid UTF-8 as `zusql_encoding_error`.
 - `sql_tokens()`, `sql_split()`, `sql_valid()`, `sql_statements()`,
   `sql_parameters()`, `sql_limits(max_bytes = )`.
+- The lean-linq corpus (D31): a development script that copies
+  `postgres.golden` and `sqlite.golden` at a pinned commit into
+  `tests/testthat/fixtures/lean-linq/`, applying lean-linq's own `:name`
+  to `$k` rewrite to the PostgreSQL cases, and records the commit.
 - `alloc-failure.yml` and `mutation.yml` (on a schedule, building
   `tests/c/`) wired.
 
@@ -179,6 +183,8 @@ token-level functions answer for PostgreSQL.
   `test-limits.R`.
 - `dialect`: missing, unknown and vector values each raise
   `zusql_dialect_error`, in `test-dialect.R`.
+- lean-linq PostgreSQL cases: each is valid, and `sql_parameters()`
+  finds `$1` to `$n` for its n bindings, in `test-lean-linq.R`.
 - `sql_parameters()`: the `$n` placeholders PostgreSQL's scanner reports,
   in `test-parameters.R`.
 
@@ -364,6 +370,8 @@ tokenizer, a parser of untrusted input`.
 - `update_delete_limit`: off raises SQLite's own error, on parses, in
   `test-parse-sqlite.R`.
 - Parameters `?`, `?1`, `:name`, `@name`, `$name`, in `test-parameters.R`.
+- lean-linq SQLite cases (D31): each parses, and `sql_parameters()` finds
+  exactly the golden's names, in `test-lean-linq.R`.
 - Normalisation writes `?n` and stays valid, in `test-normalize.R`.
 - Regeneration: `sqlite_parse.c` regenerates byte for byte from its pin,
   in a development job.
@@ -574,6 +582,8 @@ Get started show measured behaviour.
 - Portable statements give the same `sql_tables()`, `sql_split()` and
   `sql_parameters()` rows in all four dialects where all accept them, in
   `test-differential.R`.
+- lean-linq cases (D31): each case's PostgreSQL and SQLite forms give the
+  same `sql_tables()` rows, in `test-differential.R`.
 
 **Exit criteria.**
 

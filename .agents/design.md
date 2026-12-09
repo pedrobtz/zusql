@@ -184,6 +184,10 @@ the grammars named in the Packages line are vendored.
   PostgreSQL README calls its grammar "ambiguous"). Borrow
   node-sql-parser's per-reference statement type, as columns rather than
   encoded strings; the rest is the approximate road D7 declines.
+- **[lean-linq](https://github.com/palladin/lean-linq)** (Lean 4, MIT),
+  a typed query builder that emits SQLite, PostgreSQL, MySQL and SQL
+  Server SQL with parameter bindings. It generates SQL and parses none;
+  its committed golden files are a corpus for §10 (D31), not code.
 - **[sqllineage](https://github.com/reata/sqllineage)** (Python, MIT),
   lineage on `sqlfluff` and `sqlparse`: `LineageRunner` with
   `source_tables()`, `target_tables()` and `get_column_lineage()`,
@@ -863,6 +867,28 @@ In detail:
   `INSERT`, `UPDATE`, `DELETE`, joins, CTEs, subqueries) give the same
   `sql_tables()`, `sql_split()` and `sql_parameters()` rows in all four
   dialects where all four accept them. A difference is a finding.
+- **lean-linq corpus** (D31). lean-linq's `Tests/golden/postgres.golden`
+  and `sqlite.golden` at a pinned commit (405 cases each: case name, SQL,
+  parameters in binding order), copied by a development script with its
+  MIT licence. Generated SQL is not hand-written SQL, so it reaches
+  forms the upstream corpora rarely use (quoted aliases everywhere,
+  `NULLS FIRST`, nested parentheses, named and numbered placeholders).
+  - Accept: every SQLite case parses with `dialect = "sqlite"`, which
+    lean-linq's own suite checks against a real SQLite database; every
+    PostgreSQL case parses with `dialect = "postgres"`, which its
+    integration suite runs against a real PostgreSQL server.
+  - The PostgreSQL goldens spell placeholders `:name`, which is not
+    PostgreSQL syntax: lean-linq's driver (`LeanLinq/Driver/Postgres.lean`)
+    rewrites them to `$k` in binding order, longest name first, outside
+    quoted text, before they reach the server. The fixture script applies
+    that same rewrite and records it, so the corpus is what PostgreSQL
+    receives.
+  - Parameters: `sql_parameters()` finds exactly the golden's names
+    (SQLite) or `$1` to `$n` (PostgreSQL).
+  - Tables: the goldens record none, so the oracle is the differential:
+    each case gives the same `sql_tables()` rows in both dialects.
+  - MySQL and SQL Server goldens are not used (D1); lean-linq has no
+    Spark or DuckDB output.
 - **Hostile input.** The upstream fuzz targets (`fuzz_parser.c`,
   `fuzz_plpgsql.c`, `fuzz_protobuf.c`) through the R API; a fuzz harness
   per dialect over `sql_parse()` with the corpora above as seeds;
@@ -1010,6 +1036,11 @@ any of them.
   tree marks (§8.1).
 - **D30 (C).** DuckDB's grammar ships verbatim and is loaded once at run
   time, as DuckDB does, overturning compile-to-C for this dialect.
+- **D31.** Added 2026-12-09 at the maintainer's request: lean-linq's
+  PostgreSQL and SQLite golden files are a test corpus (§10), pinned to a
+  commit and committed as fixtures with lean-linq's licence noted in
+  `inst/COPYRIGHTS`. Only its goldens are used; no Lean toolchain runs in
+  CI or on the maintainer's machine.
 
 ## 13. Acceptance criteria for v0.1.0
 
