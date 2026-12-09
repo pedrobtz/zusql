@@ -44,21 +44,34 @@ flags, through `tests/testthat/test-vendor.R` with `NOT_CRAN=true`.
 
 `alloc-failure` fails each allocation of `tools/alloc-exercise.R` in
 turn: every Stage 2 function over PostgreSQL, so libpg_query's scanner,
-raw parser and scanner split and zusql's own row tables. `target-pattern`
-counts the runs that ended in zusql's "zusql: out of memory.". Its
-first dispatch (2026-12-09) found two faults in zusql, both fixed in
-Stage 2: the warning relay's regular expression (R's TRE crashes when
-its own allocation fails), and a lost `stderr_buffer` read as "no
-warnings". It also found 13 crashes inside libpg_query's wrappers, with
-unchecked `malloc` and an error raised with no handler. Those are
-tracked in #26, which needs a vendored patch.
+raw parser and scanner split and zusql's own row tables. A call that
+ends in zusql's "zusql: out of memory." is retried once and must give
+the right result; `target-pattern` counts those runs ("ZUSQL_ENOMEM,
+retried"). Its first dispatch (2026-12-09) found two faults in zusql,
+both fixed in Stage 2: the warning relay's regular expression (R's TRE
+crashes when its own allocation fails), and a lost `stderr_buffer` read
+as "no warnings". It also found 13 crashes inside libpg_query's
+wrappers, with unchecked `malloc` and an error raised with no handler
+(#26). Patch 6 (`0006-alloc-failure`, design section 4.6) fixes them.
+
+`tests/c/test_alloc.c` carries the same check into every leg that runs
+`tests/c`, the sanitizer legs included. It fails each allocation of the
+calls zusql makes in libpg_query and in its own layer, alone and with
+every later one, against a run with none failed. Before patch 6 its
+sweep, run with each failure in a child process (`--fork`), crashed on
+15 of 110 single failures and 57 of 110 runs failing everything from
+one allocation on; after it, none. It takes about 5 seconds at `-O2`
+and 16 under ASan. Only the wrappers zusql calls are swept; the stage
+that first calls another extends patch 6 and the sweep (design section
+4.6).
 
 `mutation` mutates `src/zusql_common.c` and `src/zusql_pg.c`, zusql's C
 that needs no R, against `tests/c/test_glue.c`. `src/zusql.c`, the
 `.Call` layer, is checked by the R suite only. No test there reaches the
 rollbacks in `zusql_pg.c` that only a failed allocation reaches
-(`alloc-failure` runs them). These are the token rows, the scanner
-split's rows, and the lines of one warning buffer.
+(`alloc-failure` and `tests/c/test_alloc.c` run them, outside the
+mutation build). These are the token rows, the scanner split's rows, and
+the lines of one warning buffer.
 
 The first dispatch (2026-12-09, on `7b5ce51`) killed 99 of 107 mutants.
 All 8 survivors were read:
