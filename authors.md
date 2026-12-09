@@ -2,17 +2,20 @@
 
 ## Authors
 
-- **First Last**. Author, maintainer.
+- **Pedro Baltazar**. Author, maintainer, copyright holder.
 
 ## Citation
 
-Last F (2026). *zusql: What the Package Does (One Line, Title Case)*. R
-package version 0.0.0.9000, <https://pedrobtz.github.io/zusql/>.
+Source:
+[`DESCRIPTION`](https://github.com/pedrobtz/zusql/blob/main/DESCRIPTION)
+
+Baltazar P (2026). *zusql: Parse SQL in Four Dialects as Data*. R
+package version 0.0.0.9000, <https://github.com/pedrobtz/zusql>.
 
     @Manual{,
-      title = {zusql: What the Package Does (One Line, Title Case)},
-      author = {First Last},
+      title = {zusql: Parse SQL in Four Dialects as Data},
+      author = {Pedro Baltazar},
       year = {2026},
       note = {R package version 0.0.0.9000},
-      url = {https://pedrobtz.github.io/zusql/},
+      url = {https://github.com/pedrobtz/zusql},
     }

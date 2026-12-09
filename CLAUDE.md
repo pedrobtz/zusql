@@ -81,17 +81,26 @@ Fixed by the design before any code exists:
 
 ## Testing
 
-None yet: no conformance suite, helpers or runtime. The oracle for each
-dialect is in design section 10; `ZUSQL_SLOW_TESTS` and
-`ZUSQL_SKIP_HEAVY` are the planned switches.
+`Rscript tools/ci-run-tests.R` runs the suite as CI does: installed
+package, tests shuffled, the seed printed (`ZUSQL_TEST_SEED` replays an
+order). Reproduce that before claiming green. Top-level objects shared
+by tests go in `tests/testthat/helper-*.R`, not in a test file, which
+shuffling reorders. Errors are raised only through `zusql_abort()`
+(`R/conditions.R`), whose classes `tests/testthat/test-conditions.R`
+compares with design section 5. The oracle for each dialect is in design
+section 10; `ZUSQL_SLOW_TESTS` and `ZUSQL_SKIP_HEAVY` are the planned
+switches.
 
 ## Continuous integration
 
-Calls `pedrobtz/r-actions`’ `r-cmd-check.yml`, `coverage.yml` and
-`cran-release.yml` (all `@v1`), plus the r-lib `pkgdown.yaml`. No
-package-specific workflows yet; the design plans a weekly one that
-watches the four grammar pins (D20). Which stages run `full` is recorded
-in `.agents/roadmap.md`.
+Calls `pedrobtz/r-actions`’ `r-cmd-check.yml` (with a Windows R-devel
+runner row) and `assurance.yml` (`ungated-jobs: fail`) at `@v1`, and
+`coverage.yml` and `cran-release.yml` pinned to a commit (the
+write-token workflows, tag `v1.55.0` in a comment), plus the r-lib
+`pkgdown.yaml`. `.agents/assurance.md` lists the checks later stages
+wire. No package-specific workflows yet; the design plans a weekly one
+that watches the four grammar pins (D20). Which stages run `full` is
+recorded in `.agents/roadmap.md`.
 
 ## Vendored native code
 
