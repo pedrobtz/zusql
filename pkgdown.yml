@@ -1,0 +1,8 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles: {}
+last_built: 2026-12-09T09:30Z
+urls:
+  reference: https://pedrobtz.github.io/zusql/reference
+  article: https://pedrobtz.github.io/zusql/articles
