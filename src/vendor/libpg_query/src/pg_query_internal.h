@@ -38,6 +38,15 @@ typedef struct
 
 PgQueryInternalParsetreeAndError pg_query_raw_parse(const char *input, int parser_options);
 
+/*
+ * zusql: allocation failures (pg_query.c). pg_query_make_error() as in
+ * upstream's open pull request #410, falling back to a static "out of memory"
+ * error; pg_query_make_error_from_catch() takes the error a PG_CATCH block
+ * handles, and never raises. pg_query_enter_memory_context() returns NULL
+ * when it cannot set up.
+ */
+PgQueryError *pg_query_make_error(const char *message);
+PgQueryError *pg_query_make_error_from_catch(MemoryContext context);
 void		pg_query_free_error(PgQueryError * error);
 
 MemoryContext pg_query_enter_memory_context(void);

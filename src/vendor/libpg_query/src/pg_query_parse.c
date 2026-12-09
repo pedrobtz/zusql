@@ -88,23 +88,7 @@ PgQueryInternalParsetreeAndError pg_query_raw_parse(const char* input, int parse
 	}
 	PG_CATCH();
 	{
-		ErrorData* error_data;
-		PgQueryError* error;
-
-		MemoryContextSwitchTo(parse_context);
-		error_data = CopyErrorData();
-
-		// Note: This is intentionally malloc so exiting the memory context doesn't free this
-		error = malloc(sizeof(PgQueryError));
-		error->message   = strdup(error_data->message);
-		error->filename  = strdup(error_data->filename);
-		error->funcname  = strdup(error_data->funcname);
-		error->context   = NULL;
-		error->lineno    = error_data->lineno;
-		error->cursorpos = error_data->cursorpos;
-
-		result.error = error;
-		FlushErrorState();
+		result.error = pg_query_make_error_from_catch(parse_context);
 	}
 	PG_END_TRY();
 
@@ -131,6 +115,11 @@ PgQueryParseResult pg_query_parse_opts(const char* input, int parser_options)
 	char *tree_json = NULL;
 
 	ctx = pg_query_enter_memory_context();
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
 
 	parsetree_and_error = pg_query_raw_parse(input, parser_options);
 
@@ -194,6 +183,11 @@ PgQueryProtobufParseResult pg_query_parse_protobuf_opts(const char* input, int p
 	PgQueryProtobufParseResult result = {0};
 
 	ctx = pg_query_enter_memory_context();
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
 
 	parsetree_and_error = pg_query_raw_parse(input, parser_options);
 

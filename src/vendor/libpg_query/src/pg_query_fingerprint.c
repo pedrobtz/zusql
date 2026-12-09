@@ -469,6 +469,11 @@ PgQueryFingerprintResult pg_query_fingerprint_with_opts(const char* input, int p
 	PgQueryFingerprintResult result = {0};
 
 	ctx = pg_query_enter_memory_context();
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
 
 	parsetree_and_error = pg_query_raw_parse(input, parser_options);
 

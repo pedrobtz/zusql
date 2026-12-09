@@ -633,6 +633,11 @@ PgQueryNormalizeResult pg_query_normalize_ext(const char* input, bool normalize_
 	PgQueryNormalizeResult result = {0};
 
 	ctx = pg_query_enter_memory_context();
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
 
 	PG_TRY();
 	{

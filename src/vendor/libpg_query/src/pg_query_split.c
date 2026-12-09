@@ -10,7 +10,9 @@
 PgQuerySplitResult pg_query_split_with_scanner(const char* input)
 {
   MemoryContext ctx = NULL;
-  PgQuerySplitResult result = {0};
+  /* zusql: volatile, since PG_TRY fills it and the caller frees it after an
+   * error too */
+  PgQuerySplitResult volatile result = {0};
   core_yyscan_t yyscanner;
   core_yy_extra_type yyextra;
   core_YYSTYPE yylval;
@@ -22,6 +24,10 @@ PgQuerySplitResult pg_query_split_with_scanner(const char* input)
   size_t open_parens = 0;
 
   ctx = pg_query_enter_memory_context();
+  if (ctx == NULL) {
+    result.error = pg_query_make_error("out of memory");
+    return result;
+  }
 
   MemoryContext parse_context = CurrentMemoryContext;
 
@@ -81,7 +87,10 @@ PgQuerySplitResult pg_query_split_with_scanner(const char* input)
     }
     scanner_finish(yyscanner);
 
-    result.stmts = malloc(sizeof(PgQuerySplitStmt *) * result.n_stmts);
+    /* zusql: calloc, so that a result an error stops part way frees whole */
+    result.stmts = calloc(result.n_stmts > 0 ? result.n_stmts : 1, sizeof(PgQuerySplitStmt *));
+    if (result.stmts == NULL)
+      ereport(ERROR, (errcode(ERRCODE_OUT_OF_MEMORY), errmsg("out of memory")));
 
     // Now actually set the output values
     keyword_before_terminator = false;
@@ -105,6 +114,8 @@ PgQuerySplitResult pg_query_split_with_scanner(const char* input)
       {
         // Add statement up to the current position
         result.stmts[curstmt] = malloc(sizeof(PgQuerySplitStmt));
+        if (result.stmts[curstmt] == NULL)
+          ereport(ERROR, (errcode(ERRCODE_OUT_OF_MEMORY), errmsg("out of memory")));
         result.stmts[curstmt]->stmt_location = stmtstart;
         result.stmts[curstmt]->stmt_len = yylloc - stmtstart;
 
@@ -133,23 +144,7 @@ PgQuerySplitResult pg_query_split_with_scanner(const char* input)
   }
   PG_CATCH();
   {
-    ErrorData* error_data;
-    PgQueryError* error;
-
-    MemoryContextSwitchTo(parse_context);
-    error_data = CopyErrorData();
-
-    // Note: This is intentionally malloc so exiting the memory context doesn't free this
-    error = malloc(sizeof(PgQueryError));
-    error->message   = strdup(error_data->message);
-    error->filename  = strdup(error_data->filename);
-    error->funcname  = strdup(error_data->funcname);
-    error->context   = NULL;
-    error->lineno    = error_data->lineno;
-    error->cursorpos = error_data->cursorpos;
-
-    result.error = error;
-    FlushErrorState();
+    result.error = pg_query_make_error_from_catch(parse_context);
   }
   PG_END_TRY();
 
@@ -172,6 +167,11 @@ PgQuerySplitResult pg_query_split_with_parser(const char* input)
 	PgQuerySplitResult result = {0};
 
 	ctx = pg_query_enter_memory_context();
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
 
 	parsetree_and_error = pg_query_raw_parse(input, PG_QUERY_PARSE_DEFAULT);
 
