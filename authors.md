@@ -4,6 +4,27 @@
 
 - **Pedro Baltazar**. Author, maintainer, copyright holder.
 
+- **Lukas Fittl**. Copyright holder.  
+  libpg_query, bundled in src/vendor/libpg_query
+
+- **Duboce Labs, Inc. (pganalyze)**. Copyright holder.  
+  libpg_query, bundled in src/vendor/libpg_query
+
+- **PostgreSQL Global Development Group**. Copyright holder.  
+  PostgreSQL sources in src/vendor/libpg_query/src/postgres
+
+- **The Regents of the University of California**. Copyright holder.  
+  PostgreSQL sources in src/vendor/libpg_query/src/postgres
+
+- **Google LLC**. Copyright holder.  
+  upb and utf8_range, bundled in src/vendor/libpg_query/vendor/upb
+
+- **Yibo Cai**. Copyright holder.  
+  utf8_range, bundled in src/vendor/libpg_query/vendor/upb
+
+- **Yann Collet**. Copyright holder.  
+  xxHash, bundled in src/vendor/libpg_query/vendor/xxhash
+
 ## Citation
 
 Source:

@@ -49,7 +49,7 @@
 </div>
 <div class="section level2">
 <h2 id="current-state">Current state<a class="anchor" aria-label="anchor" href="#current-state"></a></h2>
-<p>Scaffolded 2026-12-09 with <code>create-pkg.sh</code>; no functionality yet. The roadmap in <code>.agents/roadmap.md</code> takes it to v0.1.0.</p>
+<p>Scaffolded 2026-12-09 with <code>create-pkg.sh</code>. Stage 1 (#3) vendored libpg_query 18.1.0 and exported <code><a href="reference/zusql_info.html">zusql_info()</a></code> and <code><a href="reference/sql_dialects.html">sql_dialects()</a></code> (PostgreSQL only); nothing parses SQL from R yet. The roadmap in <code>.agents/roadmap.md</code> takes it to v0.1.0.</p>
 </div>
 <div class="section level2">
 <h2 id="versions-and-dependents">Versions and dependents<a class="anchor" aria-label="anchor" href="#versions-and-dependents"></a></h2>
@@ -57,12 +57,31 @@
 </div>
 <div class="section level2">
 <h2 id="commands">Commands<a class="anchor" aria-label="anchor" href="#commands"></a></h2>
-<p>Only the shared commands so far.</p>
+<p>Besides the shared commands, from the package root:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="ex">Rscript</span> tools/ci-run-tests.R                 <span class="co"># the suite as CI runs it (installed)</span></span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="ex">tools/vendor/verify</span>                          <span class="co"># src/vendor = pins + exactly the listed patches</span></span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="ex">tools/vendor/libpg_query.sh</span> vendor 18.1.0    <span class="co"># (re-)vendor libpg_query at a tag</span></span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a><span class="ex">tools/vendor/libpg_query-fixtures.sh</span>         <span class="co"># re-extract upstream's test cases</span></span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="fu">make</span> <span class="at">-C</span> tests/c check                        <span class="co"># libpg_query's fixtures, no R involved</span></span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a><span class="fu">make</span> <span class="at">-C</span> tests/c check CC=clang CFLAGS=<span class="st">'-O1 -g -fsanitize=address,undefined'</span></span></code></pre></div>
+<p><code>tests/testthat/test-vendor.R</code> builds <code>tests/c</code> itself with R’s compiler and flags (<code>make -C tests/c -f &lt;R Makeconf&gt; [-f ~/.R/Makevars] -f GNUmakefile BUILD=&lt;tmp&gt; check</code>); it skips on CRAN, so run the suite with <code>NOT_CRAN=true</code> (devtools sets it) to include it. That build recompiles libpg_query, about a minute.</p>
 </div>
 <div class="section level2">
 <h2 id="architecture">Architecture<a class="anchor" aria-label="anchor" href="#architecture"></a></h2>
-<p>To be written as stages land; see design section 4. The scaffold set up plain C through <code>usethis::use_c()</code> (<code>src/zusql.c</code>); C++17 arrives with the ANTLR runtime for Spark.</p>
-</div>
+<p>See design section 4; filled in as stages land. C so far; C++17 arrives with the ANTLR runtime for Spark.</p>
+<ul><li>
+<code>src/zusql.c</code>: registration and the <code>.Call</code> entry points. The only file that includes R. <code>R_init_zusql</code> is the one exported symbol (attribute <code>visible</code>, <code>$(C_VISIBILITY)</code> for the rest; <code>src/zusql-win.def</code> on Windows). <code>R_unload_zusql</code> is static and registered as a <code>.C</code> routine, because R finds it through <code>R_dlsym()</code> and dynamic lookup is off; it calls <code>pg_query_exit()</code>.</li>
+<li>
+<code>src/zusql_pg.c</code>, <code>src/zusql_pg.h</code>: the PostgreSQL glue, free of R (D9), so <code>tests/c</code> links it without R. <code>zusql_pg_parts()</code> gives <code><a href="reference/zusql_info.html">zusql_info()</a></code>’s rows from the compiled headers and <code>src/zusql_pins.h</code>.</li>
+<li>
+<code>src/zusql_pins.h</code>: tag, commit and upb version, written by <code>tools/vendor/libpg_query.sh</code>.</li>
+<li>
+<code>src/Makevars</code>: the vendored object list between markers (written by the vendoring script), libpg_query’s include paths, <code>-DPGDLLEXPORT=</code> (unix: PostgreSQL marks three PL/pgSQL functions <code>visibility("default")</code> through it). <code>Makevars.win</code> includes it, adds <code>port/win32</code> and repeats <code>OBJECTS</code>: on Windows R looks for an <code>OBJECTS =</code> line in <code>Makevars.win</code> only, and without one passes <code>OBJECTS=</code> on make’s command line, which drops libpg_query from the link.</li>
+<li>
+<code>R/info.R</code>: <code><a href="reference/zusql_info.html">zusql_info()</a></code> and <code><a href="reference/sql_dialects.html">sql_dialects()</a></code>.</li>
+<li>
+<code>tests/c/</code>: <code>test_vendor.c</code>, the fixtures runner over the vendored code and the glue, built without R headers; the base for the later mutation and fuzz harnesses.</li>
+</ul></div>
 <div class="section level2">
 <h2 id="invariants-that-are-easy-to-break">Invariants that are easy to break<a class="anchor" aria-label="anchor" href="#invariants-that-are-easy-to-break"></a></h2>
 <p>Fixed by the design before any code exists:</p>
@@ -83,11 +102,35 @@
 </div>
 <div class="section level2">
 <h2 id="continuous-integration">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration"></a></h2>
-<p>Calls <code>pedrobtz/r-actions</code>’ <code>r-cmd-check.yml</code> (with a Windows R-devel runner row) and <code>assurance.yml</code> (<code>ungated-jobs: fail</code>) at <code>@v1</code>, and <code>coverage.yml</code> and <code>cran-release.yml</code> pinned to a commit (the write-token workflows, tag <code>v1.55.0</code> in a comment), plus the r-lib <code>pkgdown.yaml</code>. <code>.agents/assurance.md</code> lists the checks later stages wire. No package-specific workflows yet; the design plans a weekly one that watches the four grammar pins (D20). Which stages run <code>full</code> is recorded in <code>.agents/roadmap.md</code>.</p>
+<p>Calls <code>pedrobtz/r-actions</code>’ <code>r-cmd-check.yml</code> (with a Windows R-devel runner row, <code>NOT_CRAN=true</code> so <code>tests/c</code> runs on every leg) and <code>assurance.yml</code> (<code>ungated-jobs: fail</code>) at <code>@v1</code>, and <code>coverage.yml</code> and <code>cran-release.yml</code> pinned to a commit (the write-token workflows, tag <code>v1.55.0</code> in a comment), plus the r-lib <code>pkgdown.yaml</code>. From Stage 1, also at <code>@v1</code>:</p>
+<ul><li>
+<code>native-checks.yaml</code>: <code>sanitizers.yml</code> (with <code>NOT_CRAN=true</code>, so <code>tests/c</code> runs instrumented), <code>valgrind.yml</code>, <code>lto.yml</code>, <code>rchk.yml</code>, <code>analyzers.yml</code> (with <code>skip: src/vendor</code>: libpg_query is too large for <code>-fanalyzer</code>), <code>cran-special.yml</code>; weekly, Sunday 03:41 UTC.</li>
+<li>
+<code>gctorture.yaml</code>: <code>gctorture.yml</code>, daily 03:17 UTC.</li>
+<li>
+<code>vendor.yaml</code>: <code>vendor.yml</code> with <code>verify: tools/vendor/verify</code> and <code>must-update: src/vendor/PROVENANCE</code> (the PROVENANCE layout, not the <code>README</code> manifest); pull requests and weekly.</li>
+<li>
+<code>vendor-upstream.yaml</code>: <code>vendor-upstream.yml</code>, the weekly pin watch (D20), comparing libpg_query’s releases with PROVENANCE’s <code>Tag</code>.</li>
+</ul><p>Every PR-startable job carries the <code>ci.md</code> label guard. No package-specific workflows. <code>.agents/assurance.md</code> lists the checks still to wire (alloc-failure, mutation, fuzz). Which stages run <code>full</code> is recorded in <code>.agents/roadmap.md</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="vendored-native-code">Vendored native code<a class="anchor" aria-label="anchor" href="#vendored-native-code"></a></h2>
-<p>Planned, none vendored yet (design section 4): libpg_query 18.1.0 (with upb, <code>utf8_range</code>, xxHash), SQLite’s <code>parse.y</code> and <code>tokenize.c</code> through Lemon, the ANTLR 4.13.2 C++ runtime with Spark 4.3.0’s and Delta’s grammars, and DuckDB 2.0’s <code>inlined_grammar.gram</code>. Pins, checksums and patches go in <code>src/vendor/PROVENANCE</code>, patches in <code>tools/patches/</code>, licences in <code>inst/COPYRIGHTS</code>. Fill in the pinned versions and every local patch as each is vendored.</p>
+<p>Pins, checksums and patches are in <code>src/vendor/PROVENANCE</code>, patches in <code>tools/patches/&lt;lib&gt;/</code>, licences in <code>inst/COPYRIGHTS</code> (with a <code>cph</code> entry each in <code>DESCRIPTION</code>). <code>tools/vendor/verify</code> re-derives each tree.</p>
+<ul><li>
+<strong>libpg_query 18.1.0</strong> (commit <code>c1546e7</code>), BSD-3-Clause, in <code>src/vendor/libpg_query/</code>, vendored whole (D2) with PostgreSQL 18.6 (PostgreSQL licence), upb 36.2 (BSD-3-Clause), <code>utf8_range</code> 36.2 (MIT) and xxHash 0.8.0 (BSD-2-Clause). Never the C++ <code>pg_query.pb.*</code> (D19). Five patches, about 220 changed lines:
+<ol style="list-style-type: decimal"><li>
+<code>0001-warnings-to-buffer</code>: <code>ereport(WARNING)</code> text to a per-thread buffer returned as <code>stderr_buffer</code> (upstream compiles its stderr pipe out and loses the text).</li>
+<li>
+<code>0002-no-process-exit</code>: FATAL and PANIC take ERROR’s <code>siglongjmp</code>; no <code>exit</code>, <code>abort</code>, <code>stdout</code> or <code>stderr</code> linked.</li>
+<li>
+<code>0003-cran-warnings</code>: no diagnostic pragmas and no warning R CMD check counts as significant (gcc 15, clang 23, <code>-Wall -pedantic</code>).</li>
+<li>
+<code>0004-exit-reentrant</code>: <code>pg_query_exit()</code> safe with nothing parsed and re-entrant after (the unload/reload path); an upstream candidate.</li>
+<li>
+<code>0005-mingw-printf-format</code>: <code>gnu_printf</code> format checks under MinGW gcc (PostgreSQL 18’s <code>PG_C_PRINTF_ATTRIBUTE</code>, upb’s <code>UPB_PRINTF</code>); the <code>pg_config.h</code> patch D18 allows once a Windows check fails.</li>
+</ol>
+Upstream’s <code>-f</code>/<code>-W</code>/<code>-O</code> flags are not used (D18); <code>pg_config.h</code>’s 32-bit block is left as it is on Win64 (D18).</li>
+</ul><p>Planned (design section 4): SQLite’s <code>parse.y</code> and <code>tokenize.c</code> through Lemon, the ANTLR 4.13.2 C++ runtime with Spark 4.3.0’s and Delta’s grammars, and DuckDB 2.0’s <code>inlined_grammar.gram</code>. Record each pin and patch here as it is vendored.</p>
 </div>
 </div>
 

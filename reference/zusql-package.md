@@ -25,3 +25,26 @@ Useful links:
 Authors:
 
 - Pedro Baltazar <pedrobtz@gmail.com> \[copyright holder\]
+
+Other contributors:
+
+- Lukas Fittl (libpg_query, bundled in src/vendor/libpg_query)
+  \[copyright holder\]
+
+- Duboce Labs, Inc. (pganalyze) (libpg_query, bundled in
+  src/vendor/libpg_query) \[copyright holder\]
+
+- PostgreSQL Global Development Group (PostgreSQL sources in
+  src/vendor/libpg_query/src/postgres) \[copyright holder\]
+
+- The Regents of the University of California (PostgreSQL sources in
+  src/vendor/libpg_query/src/postgres) \[copyright holder\]
+
+- Google LLC (upb and utf8_range, bundled in
+  src/vendor/libpg_query/vendor/upb) \[copyright holder\]
+
+- Yibo Cai (utf8_range, bundled in src/vendor/libpg_query/vendor/upb)
+  \[copyright holder\]
+
+- Yann Collet (xxHash, bundled in src/vendor/libpg_query/vendor/xxhash)
+  \[copyright holder\]
