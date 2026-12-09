@@ -26,8 +26,8 @@ test_that("libpg_query's parse, scan and split fixtures pass in tests/c", {
     0L
   )
   expect_identical(res$status, 0L)
-  expect_match(res$last, "^ok [0-9]+$")
-  expect_gte(suppressWarnings(as.integer(sub("^ok ", "", res$last))), sum(cases))
+  expect_match(res$summary, "^ok [0-9]+$")
+  expect_gte(suppressWarnings(as.integer(sub("^ok ", "", res$summary))), sum(cases))
 })
 
 test_that("a parse writes nothing to stdout or stderr and leaves descriptors as they were", {
@@ -47,6 +47,11 @@ test_that("the shared object exports R_init_zusql and nothing else", {
   path <- zusql_dll_path()
   exported <- so_symbols(path, undefined = FALSE)
   skip_if(is.null(exported), "nm is not available")
+  if (identical(Sys.getenv("R_COVR"), "true")) {
+    # covr's --coverage links gcc's static gcov runtime into the shared
+    # object, with exports of its own; those are not zusql's.
+    exported <- grep("^__gcov_|^mangle_path$", exported, value = TRUE, invert = TRUE)
+  }
   expect_identical(sort(exported), "R_init_zusql")
 })
 

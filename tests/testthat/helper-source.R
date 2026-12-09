@@ -28,10 +28,12 @@ skip_if_no_source <- function() {
 # The libpg_query record of src/vendor/PROVENANCE, with its multi-line
 # fields split into lines (the first line of each is its description).
 provenance_record <- function(root, library = "libpg_query") {
-  prov <- read.dcf(
-    file.path(root, "src", "vendor", "PROVENANCE"),
-    keep.white = c("Parts", "Patches", "Files")
-  )
+  # The leading # comment lines are dropped first: read.dcf() skips them
+  # only from R 4.6, and older R calls them malformed.
+  lines <- readLines(file.path(root, "src", "vendor", "PROVENANCE"), warn = FALSE)
+  con <- textConnection(lines[!startsWith(lines, "#")])
+  on.exit(close(con))
+  prov <- read.dcf(con, keep.white = c("Parts", "Patches", "Files"))
   rec <- prov[prov[, "Library"] == library, , drop = TRUE]
   lines <- function(field) {
     out <- strsplit(rec[[field]], "\n", fixed = TRUE)[[1]]

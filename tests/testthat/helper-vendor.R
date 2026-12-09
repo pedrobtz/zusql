@@ -38,7 +38,10 @@ run_c_tests <- function(root) {
   dir.create(build)
   makeconf <- file.path(R.home("etc"), Sys.getenv("R_ARCH"), "Makeconf")
   user <- tools::makevars_user()
+  # --no-print-directory: GNU make 4 turns on -w with -C, and its
+  # "Leaving directory" line would follow the runner's own output.
   args <- c(
+    "--no-print-directory",
     "-C", shQuote(file.path(root, "tests", "c")),
     "-f", shQuote(normalizePath(makeconf, winslash = "/")),
     if (length(user)) c("-f", shQuote(normalizePath(user, winslash = "/"))),
@@ -56,7 +59,9 @@ run_c_tests <- function(root) {
   c_tests_env$result <- list(
     status = status,
     output = out,
-    last = if (length(out)) out[[length(out)]] else "",
+    # The runner's last line, "ok N" or "FAILED k of N"; "" when it did not
+    # get that far.
+    summary = utils::tail(c("", grep("^(ok [0-9]+|FAILED [0-9]+ of [0-9]+)$", out, value = TRUE)), 1L),
     fails = grep("^FAIL ", out, value = TRUE),
     stdout = captured("captured-stdout"),
     stderr = captured("captured-stderr")
