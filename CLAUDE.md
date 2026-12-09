@@ -82,7 +82,10 @@ with the ANTLR runtime for Spark.
 - `src/Makevars`: the vendored object list between markers (written by the
   vendoring script), libpg_query's include paths, `-DPGDLLEXPORT=` (unix:
   PostgreSQL marks three PL/pgSQL functions `visibility("default")`
-  through it). `Makevars.win` includes it and adds `port/win32`.
+  through it). `Makevars.win` includes it, adds `port/win32` and repeats
+  `OBJECTS`: on Windows R looks for an `OBJECTS =` line in
+  `Makevars.win` only, and without one passes `OBJECTS=` on make's
+  command line, which drops libpg_query from the link.
 - `R/info.R`: `zusql_info()` and `sql_dialects()`.
 - `tests/c/`: `test_vendor.c`, the fixtures runner over the vendored code
   and the glue, built without R headers; the base for the later mutation
