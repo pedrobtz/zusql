@@ -10,7 +10,11 @@ vignette: >
 
 ```{r, include = FALSE}
 # Not evaluated: written from .agents/design.md before the API exists.
-# Switch eval on, and check the output, once the functions are in.
+# Switch eval on, and check the output, once the functions are in. Each
+# chunk also says eval = FALSE in its header: R CMD check tangles the
+# vignette without weaving it when vignettes are not built
+# (--no-build-vignettes, as the sanitizer legs check), and the tangle never
+# runs this chunk, so only a header keeps that code commented out.
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
 ```
 
@@ -23,7 +27,7 @@ pre-flight checks. zusql parses that SQL exactly as PostgreSQL, SQLite,
 Spark or DuckDB would, and returns the result as data frames. Every
 section below uses this one query:
 
-```{r}
+```{r, eval = FALSE}
 sql <- "INSERT INTO report
 SELECT region, sum(amount) FROM s.orders
 WHERE day = '2026-12-01' GROUP BY region"
@@ -36,7 +40,7 @@ table with one row per node, in preorder, so the descendants of a node
 are the rows from its `id` to its `subtree_end`: finding every column
 under the `WHERE` clause is a range test, not a recursive walk.
 
-```{r}
+```{r, eval = FALSE}
 p <- sql_parse(sql, dialect = "postgres")
 p$statements
 nodes <- p$nodes
@@ -51,7 +55,7 @@ parsed with another's grammar. Each dialect uses its engine's own
 grammar, with no fallback: a statement it rejects is a
 `zusql_parse_error` that carries the dialect and position.
 
-```{r}
+```{r, eval = FALSE}
 sql_valid(sql, "duckdb")
 sql_tokens(sql, "spark")
 broken <- sub("GROUP BY", "GROUP", sql)
@@ -65,7 +69,7 @@ tryCatch(sql_parse(broken, "postgres"), zusql_parse_error = function(e) e$positi
 written, `s.orders` is read. Names come back as written, because
 filling in a default schema needs a catalog that zusql does not have.
 
-```{r}
+```{r, eval = FALSE}
 sql_tables(sql, "postgres")
 sql_tables(sql, "spark")
 ```
@@ -76,7 +80,7 @@ A fingerprint ignores constants, layout and comments, so two queries
 that differ only in their date have the same fingerprint. PostgreSQL uses
 libpg_query's fingerprint; the other dialects hash the token stream.
 
-```{r}
+```{r, eval = FALSE}
 later <- sub("2026-12-01", "2026-12-02", sql)
 sql_fingerprint(c(sql, later), "postgres")
 sql_fingerprint(c(sql, later), "duckdb")
