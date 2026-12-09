@@ -350,22 +350,27 @@ static void run_tables(void) {
           r->stmts[69].is_query == -1,
         "statement rows read back", "", "", "");
 
-  /* Warnings: copied, nothing for NULL or "". */
-  char text[] = "first";
-  check_int(ZUSQL_OK, zusql_add_warning(r, 3, NULL), "a NULL warning is no error", "");
-  check_int(ZUSQL_OK, zusql_add_warning(r, 3, ""), "an empty warning is no error", "");
-  check_int(0, (long) r->n_warnings, "NULL and \"\" add no warning", "");
-  check_int(ZUSQL_OK, zusql_add_warning(r, 3, text), "a warning is added", "");
+  /* Warnings: len bytes copied, nothing for len 0. */
+  char text[] = "first line";
+  check_int(ZUSQL_OK, zusql_add_warning(r, 3, text, 0), "an empty warning is no error", "");
+  check_int(0, (long) r->n_warnings, "an empty warning adds nothing", "");
+  check_int(ZUSQL_OK, zusql_add_warning(r, 3, text, 5), "a warning is added", "");
   text[0] = 'F';
   check(r->n_warnings == 1 && r->warnings[0].input == 3 && r->warnings[0].text != text &&
           strcmp(r->warnings[0].text, "first") == 0,
-        "a warning keeps its own copy and its input", "first", "first", r->warnings[0].text);
+        "a warning keeps its own copy of len bytes and its input", "first", "first",
+        r->warnings[0].text);
   for (int i = 0; i < 100; i++) {
-    zusql_add_warning(r, i, "more");
+    zusql_add_warning(r, i, "more", 4);
   }
   check(r->n_warnings == 101 && strcmp(r->warnings[0].text, "first") == 0 &&
-          r->warnings[100].input == 99,
+          r->warnings[100].input == 99 && strcmp(r->warnings[100].text, "more") == 0,
         "warnings grow and read back", "", "", "");
+  zusql_drop_warnings(r, 1);
+  check(r->n_warnings == 1 && strcmp(r->warnings[0].text, "first") == 0,
+        "zusql_drop_warnings() keeps the first n", "", "", "");
+  zusql_drop_warnings(r, 5);
+  check_int(1, (long) r->n_warnings, "dropping to more than there are drops nothing", "");
 
   /* A table that cannot grow: its size would overflow. Nothing changes. */
   size_t n = r->n_tokens, cap = r->cap_tokens;
@@ -814,6 +819,38 @@ static void run_statements(const char *dir) {
   zusql_result_free(r);
 }
 
+/* Patch 1's buffer, line by line, without the level. */
+static void run_warning_lines(void) {
+  zusql_result *r = zusql_result_new();
+  if (r == NULL) {
+    check(0, "zusql_result_new()", "", "", "");
+    return;
+  }
+  const char *buffer = "WARNING:  first\nNOTICE:  second: with  colons\n\nno level\n"
+                       "lower:  kept\nWARNING:  \nX:  y\n:  z\nWARNING: one space\nlast";
+  const char *want[] = {"first", "second: with  colons", "no level", "lower:  kept",
+                        "y",     ":  z",                 "WARNING: one space", "last"};
+  const int n_want = (int) (sizeof(want) / sizeof(want[0]));
+  check_int(ZUSQL_OK, zusql_pg_add_warnings(r, 6, buffer), "a buffer of warnings", buffer);
+  check_int(n_want, (long) r->n_warnings, "one warning per non-empty line", buffer);
+  for (int k = 0; k < n_want && k < (int) r->n_warnings; k++) {
+    check_str(want[k], r->warnings[k].text, "a warning's line, without its level", buffer);
+    check_int(6, r->warnings[k].input, "a warning's input", buffer);
+  }
+  size_t n = r->n_warnings;
+  check_int(ZUSQL_OK, zusql_pg_add_warnings(r, 7, ""), "an empty buffer", "");
+  check_int((long) n, (long) r->n_warnings, "an empty buffer adds nothing", "");
+  /* libpg_query copies its buffer whenever a call succeeds: NULL is a copy
+   * that failed, not "no warnings". */
+  check_int(ZUSQL_ENOMEM, zusql_pg_add_warnings(r, 7, NULL), "a NULL buffer is out of memory",
+            "");
+  check_int((long) n, (long) r->n_warnings, "a NULL buffer adds nothing", "");
+  /* A line that cannot be kept drops the lines of that buffer kept before
+   * it: only a failed allocation reaches that, so alloc-failure.yaml runs
+   * it, not this file (a known mutation survivor). */
+  zusql_result_free(r);
+}
+
 /* Patch 1's WARNING text, as zusql_pg_statements() keeps it. */
 static void run_warnings(void) {
   zusql_result *r = zusql_result_new();
@@ -822,12 +859,21 @@ static void run_warnings(void) {
     return;
   }
   const char *in = "CREATE GLOBAL TEMPORARY TABLE t (a int)";
-  const char *want = "WARNING:  GLOBAL is deprecated in temporary table creation\n";
+  const char *want = "GLOBAL is deprecated in temporary table creation";
   int status = zusql_pg_statements(r, 4, in, strlen(in));
   check(status == ZUSQL_OK && r->n_warnings == 1 && r->warnings[0].input == 4 &&
           strcmp(r->warnings[0].text, want) == 0,
-        "a WARNING is kept with its input", in, want,
+        "a WARNING is kept with its input, without its level", in, want,
         r->n_warnings ? r->warnings[0].text : "(none)");
+  in = "CREATE GLOBAL TEMPORARY TABLE t (a int); CREATE GLOBAL TEMP TABLE u (a int)";
+  status = zusql_pg_statements(r, 5, in, strlen(in));
+  check(status == ZUSQL_OK && r->n_warnings == 3 && r->warnings[1].input == 5 &&
+          r->warnings[2].input == 5 && strcmp(r->warnings[2].text, want) == 0,
+        "two WARNINGs of one input are two warnings", in, "", "");
+  r->n_warnings = 1;
+  for (size_t k = 1; k < 3; k++) {
+    free(r->warnings[k].text);
+  }
   status = zusql_pg_statements(r, 5, "SELECT 1", 8);
   check(status == ZUSQL_OK && r->n_warnings == 1, "a statement with no WARNING adds none",
         "SELECT 1", "", "");
@@ -837,14 +883,16 @@ static void run_warnings(void) {
   check(status == ZUSQL_EPARSE && r->n_warnings == 1,
         "a rejected input adds no warning, as libpg_query returns none", in, "", "");
   zusql_clear_error(r);
-  /* No room for the warning: ZUSQL_ENOMEM, the table as it was. */
-  size_t n = r->n_warnings, cap = r->cap_warnings;
+  /* No room for the warning: ZUSQL_ENOMEM, and the statement rows of that
+   * input rolled back. */
+  size_t n = r->n_warnings, cap = r->cap_warnings, n_stmts = r->n_stmts;
   zusql_warning *saved = r->warnings;
   r->warnings = NULL;
   r->n_warnings = r->cap_warnings = SIZE_MAX / 2 + 1;
   status = zusql_pg_statements(r, 8, "CREATE GLOBAL TEMP TABLE u (a int)", 34);
-  check(status == ZUSQL_ENOMEM && r->status == ZUSQL_ENOMEM && r->err_input == 8,
-        "a warning that cannot be kept is ZUSQL_ENOMEM", "", "", "");
+  check(status == ZUSQL_ENOMEM && r->status == ZUSQL_ENOMEM && r->err_input == 8 &&
+          r->n_stmts == n_stmts,
+        "a warning that cannot be kept is ZUSQL_ENOMEM, with no rows", "", "", "");
   r->warnings = saved;
   r->n_warnings = n;
   r->cap_warnings = cap;
@@ -890,6 +938,7 @@ int main(int argc, char **argv) {
   run_token_classes();
   run_tokens(fixtures);
   run_statements(fixtures);
+  run_warning_lines();
   run_warnings();
   run_no_room();
   zusql_pg_exit(); /* frees libpg_query's context, for the leak checkers */

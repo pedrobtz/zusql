@@ -229,6 +229,15 @@ token-level functions answer for PostgreSQL.
   `parse` fixtures' JSON, `is_query`, `sql_valid()`, warnings).
 - Recorded in design §4 ("As built from Stage 2"), §5 and §8.2 ("As
   built"), D31 (#24, folded into this stage) and D32.
+- alloc-failure's first dispatch found 13 crashes inside libpg_query's
+  wrappers. They come from unchecked `malloc`, and from errors raised
+  outside a `PG_TRY` in `pg_query_init()` and
+  `pg_query_enter_memory_context()`. The fix is a vendored patch, which
+  the design does not settle, so it is left open as
+  [#26](https://github.com/pedrobtz/zusql/issues/26). The stage's exit
+  criterion asks for the run, and it was made; its result is not clean.
+  zusql's own two faults from that run are fixed here: the R relay's
+  regular expression, and a lost warning buffer.
 
 **Design.** [§5](design.md#5-public-r-api-proposed),
 [§8.2](design.md#82-statements-tokens-parameters-and-splitting), D6, D15.

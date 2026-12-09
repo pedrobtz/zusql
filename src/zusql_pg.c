@@ -161,7 +161,7 @@ int zusql_pg_tokens(zusql_result *r, int input, const char *s, size_t len) {
   return status;
 }
 
-/* ---- statements */
+/* ---- statement kinds */
 
 /* The name libpg_query's JSON gives a node of this tag ("SelectStmt"), from
  * the same generated list its JSON writer switches over, so a statement's
@@ -193,13 +193,48 @@ static int pg_is_query(const Node *stmt) {
   }
 }
 
+/* ---- warnings */
+
+/* A line of patch 1's buffer, "WARNING:  text": the level is upper-case
+ * letters, then ":" and two spaces (elog.c's format). Returns the length of
+ * that prefix, or 0 when the line has none. */
+static size_t pg_level_prefix(const char *line, size_t len) {
+  size_t i = 0;
+  while (i < len && line[i] >= 'A' && line[i] <= 'Z') {
+    i++;
+  }
+  if (i > 0 && i + 3 <= len && line[i] == ':' && line[i + 1] == ' ' && line[i + 2] == ' ') {
+    return i + 3;
+  }
+  return 0;
+}
+
+int zusql_pg_add_warnings(zusql_result *r, int input, const char *buffer) {
+  if (buffer == NULL) {
+    return ZUSQL_ENOMEM;
+  }
+  size_t w0 = r->n_warnings;
+  const char *line = buffer;
+  while (*line != '\0') {
+    const char *nl = strchr(line, '\n');
+    size_t len = nl ? (size_t) (nl - line) : strlen(line);
+    size_t skip = pg_level_prefix(line, len);
+    if (zusql_add_warning(r, input, line + skip, len - skip) != ZUSQL_OK) {
+      zusql_drop_warnings(r, w0);
+      return ZUSQL_ENOMEM;
+    }
+    line += nl ? len + 1 : len;
+  }
+  return ZUSQL_OK;
+}
+
+/* ---- statements */
+
 int zusql_pg_statements(zusql_result *r, int input, const char *s, size_t len) {
   MemoryContext ctx = pg_query_enter_memory_context();
   PgQueryInternalParsetreeAndError p = pg_query_raw_parse(s, PG_QUERY_PARSE_DEFAULT);
-  int status = zusql_add_warning(r, input, p.stderr_buffer);
-  if (status != ZUSQL_OK) {
-    zusql_fail(r, status, input, 0, NULL);
-  } else if (p.error != NULL) {
+  int status = ZUSQL_OK;
+  if (p.error != NULL) {
     status = pg_error(r, input, p.error);
   } else {
     size_t n0 = r->n_stmts;
@@ -210,8 +245,7 @@ int zusql_pg_statements(zusql_result *r, int input, const char *s, size_t len) {
       RawStmt *raw = lfirst_node(RawStmt, lc);
       zusql_stmt *st = zusql_add_stmt(r);
       if (st == NULL) {
-        r->n_stmts = n0;
-        status = zusql_fail(r, ZUSQL_ENOMEM, input, 0, NULL);
+        status = ZUSQL_ENOMEM;
         break;
       }
       /* As pg_query_split_with_parser(): a length of 0 means the rest of
@@ -225,6 +259,15 @@ int zusql_pg_statements(zusql_result *r, int input, const char *s, size_t len) {
       st->kind = pg_node_name(nodeTag(raw->stmt));
       st->is_query = pg_is_query(raw->stmt);
     }
+    /* A parse that succeeds always copies its buffer, so a NULL one is a
+     * copy that failed. */
+    if (status == ZUSQL_OK) {
+      status = zusql_pg_add_warnings(r, input, p.stderr_buffer);
+    }
+    if (status != ZUSQL_OK) {
+      r->n_stmts = n0;
+      zusql_fail(r, status, input, 0, NULL);
+    }
   }
   if (p.error != NULL) {
     pg_query_free_error(p.error);
@@ -237,10 +280,8 @@ int zusql_pg_statements(zusql_result *r, int input, const char *s, size_t len) {
 int zusql_pg_split_scanner(zusql_result *r, int input, const char *s, size_t len) {
   (void) len;
   PgQuerySplitResult res = pg_query_split_with_scanner(s);
-  int status = zusql_add_warning(r, input, res.stderr_buffer);
-  if (status != ZUSQL_OK) {
-    zusql_fail(r, status, input, 0, NULL);
-  } else if (res.error != NULL) {
+  int status = ZUSQL_OK;
+  if (res.error != NULL) {
     status = pg_error(r, input, res.error);
   } else {
     size_t n0 = r->n_stmts;
@@ -249,8 +290,7 @@ int zusql_pg_split_scanner(zusql_result *r, int input, const char *s, size_t len
     for (int k = 0; k < res.n_stmts; k++) {
       zusql_stmt *st = zusql_add_stmt(r);
       if (st == NULL) {
-        r->n_stmts = n0;
-        status = zusql_fail(r, ZUSQL_ENOMEM, input, 0, NULL);
+        status = ZUSQL_ENOMEM;
         break;
       }
       size_t start = (size_t) res.stmts[k]->stmt_location;
@@ -261,6 +301,13 @@ int zusql_pg_split_scanner(zusql_result *r, int input, const char *s, size_t len
       zusql_cursor_span(&c, start, end, &st->start, &st->end);
       st->kind = NULL;
       st->is_query = -1;
+    }
+    if (status == ZUSQL_OK) {
+      status = zusql_pg_add_warnings(r, input, res.stderr_buffer);
+    }
+    if (status != ZUSQL_OK) {
+      r->n_stmts = n0;
+      zusql_fail(r, status, input, 0, NULL);
     }
   }
   pg_query_free_split_result(res);

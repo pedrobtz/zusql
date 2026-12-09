@@ -5,10 +5,12 @@
 # and reruns tests/c/test_glue.c; every mutant no test kills is a statement
 # nothing checks, the shape 14 of zuhttp's 16 review bugs had (the shared
 # correctness.md rules). Reported, never gated: the survivors are read, and
-# the ones that are missing oracles become issues (.agents/assurance.md).
-# Known survivors: the rollbacks after a failed row allocation in
-# zusql_pg.c (`r->n_tokens = n0`, `r->n_stmts = n0`), which only a failed
-# allocation reaches; alloc-failure.yaml runs those paths.
+# the ones that are missing oracles become issues (.agents/assurance.md,
+# which records the survivors read so far). No test here reaches the
+# rollbacks in zusql_pg.c that only a failed allocation reaches
+# (`r->n_tokens = n0` in zusql_pg_tokens(), `r->n_stmts = n0` in
+# zusql_pg_split_scanner(), `zusql_drop_warnings()` in
+# zusql_pg_add_warnings()); alloc-failure.yaml runs those paths.
 #
 # What is mutated: those two files, all of zusql's C that needs no R. What
 # is not: src/zusql.c, the `.Call` glue, which needs R and so is never

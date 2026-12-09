@@ -62,7 +62,8 @@ typedef struct {
   int is_query;     /* 1 or 0; -1 when not known */
 } zusql_stmt;
 
-/* A warning the parser issued for an input; text is malloc'd. */
+/* One warning the parser issued for an input, one line of its text
+ * without the level ("WARNING:  "); text is malloc'd. */
 typedef struct {
   int input;
   char *text;
@@ -96,9 +97,11 @@ void zusql_result_free(zusql_result *r);
  * (the table is left as it was). */
 zusql_token *zusql_add_token(zusql_result *r);
 zusql_stmt *zusql_add_stmt(zusql_result *r);
-/* Copies text (which may be NULL or empty: nothing is added). ZUSQL_OK or
- * ZUSQL_ENOMEM. */
-int zusql_add_warning(zusql_result *r, int input, const char *text);
+/* Copies text[0, len) as a new warning (len 0: nothing is added).
+ * ZUSQL_OK, or ZUSQL_ENOMEM with the table as it was. */
+int zusql_add_warning(zusql_result *r, int input, const char *text, size_t len);
+/* Frees the warnings past the first n, as a failed input's rollback. */
+void zusql_drop_warnings(zusql_result *r, size_t n);
 
 /* Records the error that stops the call and returns status. message is
  * copied; when the copy fails the status becomes ZUSQL_ENOMEM. */

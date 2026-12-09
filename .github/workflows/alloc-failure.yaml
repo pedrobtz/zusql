@@ -27,8 +27,8 @@ jobs:
       run: R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R
       baseline-run: R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R --baseline
       # R words its allocation failures several ways (allocVector, R_Calloc,
-      # R_AllocStringBuffer), and the shell running `run` its own.
-      expect-pattern: "cannot allocate|could not allocate|Could not allocate|memory exhausted|out of memory|out of virtual memory"
+      # R_Realloc, R_AllocStringBuffer), and the shell running `run` its own.
+      expect-pattern: "cannot allocate|could not allocate|Could not allocate|could not re-allocate|memory exhausted|out of memory|out of virtual memory"
       target-pattern: "zusql: out of memory"
       max-allocations: 1500
       # R's own crashes on a failed allocation (TRE regex, gzfile), by

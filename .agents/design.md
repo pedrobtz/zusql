@@ -865,7 +865,11 @@ As built for PostgreSQL in Stage 2 (2026-12-09, #4):
 - PostgreSQL's WARNINGs (patch 1's buffer) are relayed as
   `zusql_warning`s, one per line, from `sql_statements()`,
   `sql_valid()` and `sql_split()`. libpg_query returns the warnings of
-  an element its parser accepts only.
+  an element its parser accepts only. The C glue splits the buffer
+  into lines and drops each line's level (`WARNING:  `), so R runs no
+  regular expression on it. A NULL buffer from a call that succeeded is
+  a copy that failed: `ZUSQL_ENOMEM`, not "no warnings"
+  (alloc-failure, 2026-12-09).
 
 ## 9. Dialect specifics, deparsing and PL/pgSQL
 

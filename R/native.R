@@ -31,32 +31,32 @@ zusql_native <- function(x, dialect, what, limits, call = NULL) {
   res
 }
 
-# libpg_query's stderr_buffer (patch 0001) holds one "WARNING:  <text>"
-# line per report; each becomes a zusql_warning with the dialect and the
-# input it came from.
+# Each warning the parser issued, already one line without its level
+# (zusql_pg_add_warnings() in C), becomes a zusql_warning with the dialect
+# and the input it came from. No regular expression here: R's TRE crashes
+# when its own allocation fails, and this runs on every warning.
 relay_warnings <- function(warnings, dialect, call) {
   for (i in seq_along(warnings$input)) {
-    lines <- strsplit(warnings$text[[i]], "\n", fixed = TRUE)[[1]]
-    for (line in lines[nzchar(lines)]) {
-      zusql_warn(
-        sub("^[A-Z]+:  ", "", line),
-        dialect = dialect,
-        input = warnings$input[[i]],
-        call = call
-      )
-    }
+    zusql_warn(
+      warnings$text[[i]],
+      dialect = dialect,
+      input = warnings$input[[i]],
+      call = call
+    )
   }
 }
 
 raise_native_error <- function(res, dialect, limits, call) {
   err <- res$error
   input <- err$input
-  switch(as.character(res$status),
+  switch(
+    as.character(res$status),
     "1" = zusql_abort("zusql: out of memory.", call = call),
     "2" = zusql_abort(
       sprintf(
         "Input %d is not valid UTF-8: byte %.0f starts no character.",
-        input, err$position
+        input,
+        err$position
       ),
       class = "zusql_encoding_error",
       input = input,
@@ -66,7 +66,9 @@ raise_native_error <- function(res, dialect, limits, call) {
     "3" = zusql_abort(
       sprintf(
         "Input %d has %.0f bytes, more than `max_bytes` (%.0f).",
-        input, err$size, limits$max_bytes
+        input,
+        err$size,
+        limits$max_bytes
       ),
       class = "zusql_limit_error",
       input = input,
@@ -78,12 +80,18 @@ raise_native_error <- function(res, dialect, limits, call) {
     "4" = zusql_abort(
       sprintf(
         "%s rejected input %d: %s.",
-        dialect_label(dialect), input, err$message
+        dialect_label(dialect),
+        input,
+        err$message
       ),
       class = "zusql_parse_error",
       dialect = dialect,
       input = input,
-      position = if (err$position > 0) as.integer(err$position) else NA_integer_,
+      position = if (err$position > 0) {
+        as.integer(err$position)
+      } else {
+        NA_integer_
+      },
       call = call
     ),
     # A status C_zusql_run does not return.

@@ -71,23 +71,23 @@ zusql_stmt *zusql_add_stmt(zusql_result *r) {
   return s;
 }
 
-static char *copy_string(const char *s) {
-  size_t n = strlen(s) + 1;
-  char *out = malloc(n);
+static char *copy_bytes(const char *s, size_t n) {
+  char *out = malloc(n + 1);
   if (out != NULL) {
     memcpy(out, s, n);
+    out[n] = '\0';
   }
   return out;
 }
 
-int zusql_add_warning(zusql_result *r, int input, const char *text) {
-  if (text == NULL || text[0] == '\0') {
+int zusql_add_warning(zusql_result *r, int input, const char *text, size_t len) {
+  if (len == 0) {
     return ZUSQL_OK;
   }
   if (grow((void **) &r->warnings, &r->cap_warnings, r->n_warnings, sizeof(zusql_warning)) != 0) {
     return ZUSQL_ENOMEM;
   }
-  char *copy = copy_string(text);
+  char *copy = copy_bytes(text, len);
   if (copy == NULL) {
     return ZUSQL_ENOMEM;
   }
@@ -97,11 +97,17 @@ int zusql_add_warning(zusql_result *r, int input, const char *text) {
   return ZUSQL_OK;
 }
 
+void zusql_drop_warnings(zusql_result *r, size_t n) {
+  while (r->n_warnings > n) {
+    free(r->warnings[--r->n_warnings].text);
+  }
+}
+
 int zusql_fail(zusql_result *r, int status, int input, long position, const char *message) {
   free(r->err_message);
   r->err_message = NULL;
   if (message != NULL) {
-    r->err_message = copy_string(message);
+    r->err_message = copy_bytes(message, strlen(message));
     if (r->err_message == NULL) {
       status = ZUSQL_ENOMEM;
     }
