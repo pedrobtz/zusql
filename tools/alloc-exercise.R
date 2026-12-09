@@ -9,11 +9,16 @@
 #
 # It needs zusql installed. With --baseline it stops after the setup, just
 # before the first zusql call, so the sweep's range is zusql's own work. An
-# injected failure must end the run with an error (R's "cannot allocate",
-# or zusql's "zusql: out of memory."); a result that comes back wrong stops
-# it with "wrong result", which the sweep reports as a failure that did
-# not say why. The JIT is off so the byte compiler's own allocations do not
-# take positions in the sweep.
+# injected failure must end the run with R's error ("cannot allocate"), or
+# reach zusql as "zusql: out of memory.", which retrying() reports as
+# "ZUSQL_ENOMEM, retried" (the sweep's target-pattern) and answers by
+# running the call once more: only one allocation fails per run, so the
+# retry must give the right result, and a failure leaves nothing behind
+# for the next call (#26). A result that comes back wrong, or a retry that
+# fails, stops the run with "wrong result", which the sweep reports as a
+# failure that did not say why; so the report says nothing the sweep's
+# expect-pattern matches ("out of memory"). The JIT is off so the byte
+# compiler's own allocations do not take positions in the sweep.
 
 baseline <- "--baseline" %in% commandArgs(trailingOnly = TRUE)
 suppressMessages(library(zusql))
@@ -45,6 +50,20 @@ raised <- function(expr, class) {
     }
   )
 }
+# Calls f(); when zusql runs out of memory, says so and calls f() once
+# more, which must work. A message match, not a class: zusql's out of
+# memory has no subclass (design section 5).
+retrying <- function(f) {
+  tryCatch(f(), zusql_error = function(e) {
+    if (!identical(conditionMessage(e), "zusql: out of memory.")) {
+      stop(e)
+    }
+    message("ZUSQL_ENOMEM, retried")
+    tryCatch(f(), error = function(e) {
+      stop("wrong result: the retry failed", call. = FALSE)
+    })
+  })
+}
 invalid <- rawToChar(as.raw(c(0x53, 0x45, 0x4c, 0xff)))
 Encoding(invalid) <- "bytes"
 
@@ -52,7 +71,7 @@ if (baseline) {
   quit(save = "no")
 }
 
-tokens <- sql_tokens(sql, "postgres")
+tokens <- retrying(function() sql_tokens(sql, "postgres"))
 check(nrow(tokens) == 27L)
 check(identical(
   substr(sql[tokens$input], tokens$start, tokens$end),
@@ -60,17 +79,17 @@ check(identical(
 ))
 check(identical(tokens$text[4L], "'caf\u00e9'"))
 
-stmts <- quietly(sql_statements(sql, "postgres"))
+stmts <- retrying(function() quietly(sql_statements(sql, "postgres")))
 check(identical(stmts$kind, c("SelectStmt", "InsertStmt", "CreateStmt")))
 check(identical(stmts$is_query, c(TRUE, TRUE, FALSE)))
 check(warned == 1L)
 
 check(identical(
-  quietly(sql_valid(c(sql, bad, NA), "postgres")),
+  retrying(function() quietly(sql_valid(c(sql, bad, NA), "postgres"))),
   c(TRUE, TRUE, FALSE, NA)
 ))
 
-split <- sql_split(c(sql[[1]], bad), "postgres")
+split <- retrying(function() sql_split(c(sql[[1]], bad), "postgres"))
 check(identical(
   as.vector(split),
   c(
@@ -81,12 +100,18 @@ check(identical(
   )
 ))
 
-params <- sql_parameters(sql, "postgres")
+params <- retrying(function() sql_parameters(sql, "postgres"))
 check(identical(params$text, c("$1", "$2")))
 
-check(raised(sql_statements(bad, "postgres"), "zusql_parse_error"))
-check(raised(sql_tokens(invalid, "postgres"), "zusql_encoding_error"))
-check(raised(
-  sql_tokens(sql, "postgres", limits = sql_limits(20)),
-  "zusql_limit_error"
-))
+check(retrying(function() {
+  raised(sql_statements(bad, "postgres"), "zusql_parse_error")
+}))
+check(retrying(function() {
+  raised(sql_tokens(invalid, "postgres"), "zusql_encoding_error")
+}))
+check(retrying(function() {
+  raised(
+    sql_tokens(sql, "postgres", limits = sql_limits(20)),
+    "zusql_limit_error"
+  )
+}))

@@ -271,6 +271,11 @@ input.
   `reach-floor`.
 - The `ZUSQL_SLOW_TESTS` job reading the regression corpus from the
   pinned tag.
+- Patch 6 (`0006-alloc-failure`) extended to the allocations of
+  `pg_query_parse()` and its protobuf form, their sources (upb's too) in
+  `tests/c/GNUmakefile`'s `ALLOC_SOURCES`, and the new calls in
+  `tests/c/test_alloc.c` and `tools/alloc-exercise.R` (§4.6, added
+  2026-12-09 by #26).
 
 **Tests.**
 
@@ -299,7 +304,8 @@ input.
 - Every Tests line exists, uses its oracle, and was seen to fail.
 
 **Design.** [§4.1](design.md#41-postgresql-libpg_query),
-[§6](design.md#6-the-node-table), D3, D4, D7, D8.
+[§4.6](design.md#46-patches), [§6](design.md#6-the-node-table), D3, D4,
+D7, D8.
 
 ## Stage 4 — PostgreSQL fingerprints, deparse and PL/pgSQL
 
@@ -321,6 +327,9 @@ libpg_query at the pinned tag.
   vector.
 - `sql_plpgsql()`.
 - Fuzz harnesses for `fuzz_protobuf.c` and `fuzz_plpgsql.c`.
+- Patch 6 and `tests/c/test_alloc.c` extended to the fingerprint,
+  normalize, deparse and PL/pgSQL wrappers (§4.6, added 2026-12-09 by
+  #26).
 
 **Tests.**
 
@@ -367,6 +376,8 @@ dialect.
   `errors = "collect"`, paths from table functions.
 - `sql_columns()`.
 - `sql_fingerprint(mode = "tokens")` and the shared token normalisation.
+- Patch 6 and `tests/c/test_alloc.c` extended to `pg_query_summary()`
+  (§4.6, added 2026-12-09 by #26).
 
 **Tests.**
 

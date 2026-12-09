@@ -612,6 +612,11 @@ PgQueryPlpgsqlParseResult pg_query_parse_plpgsql(const char* input)
 	size_t i;
 
 	ctx = pg_query_enter_memory_context();
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
 
 	parse_result = pg_query_raw_parse(input, PG_QUERY_PARSE_DEFAULT);
 	result.error = parse_result.error;

@@ -1,13 +1,14 @@
 # The vendored libpg_query inside zusql (roadmap Stage 1).
 #
-# The first three tests build tests/c, the vendored code and the R-free
+# The first four tests build tests/c, the vendored code and the R-free
 # layer with no R headers, and run libpg_query's own fixtures through it,
-# then the layer's own C tests (roadmap Stage 2). That rebuilds
-# libpg_query, about a minute, so they skip on CRAN; CI sets
-# NOT_CRAN=true on the R-CMD-check legs (Linux, macOS, Windows, the CRAN
-# containers) and the sanitizer legs (UBSan with clang and gcc, ASan in the
-# R-hub containers), where R's flags make it an instrumented build. They
-# also skip without GNU make or R's C compiler, or without the source tree.
+# then the layer's own C tests (roadmap Stage 2), then the sweep that fails
+# each allocation in turn (#26). That rebuilds libpg_query, about a minute,
+# so they skip on CRAN; CI sets NOT_CRAN=true on the R-CMD-check legs
+# (Linux, macOS, Windows, the CRAN containers) and the sanitizer legs (UBSan
+# with clang and gcc, ASan in the R-hub containers), where R's flags make it
+# an instrumented build. They also skip without GNU make or R's C compiler,
+# or without the source tree.
 
 test_that("libpg_query's parse, scan and split fixtures pass in tests/c", {
   skip_on_cran()
@@ -63,6 +64,25 @@ test_that("the R-free shared layer and PostgreSQL glue pass their C tests (tests
   skip_if_no_c_toolchain()
   res <- run_c_tests(root)
   expect(grepl("^glue ok [0-9]+$", res$glue), c_tests_report(res))
+  expect_identical(res$status, 0L)
+})
+
+test_that("an allocation that fails in libpg_query or the glue gives out of memory or the right result (#26)", {
+  # tests/c/test_alloc.c fails each allocation of tools/alloc-exercise.R's
+  # calls, and of the same over a SELECT of 20,000 items, in turn: that one
+  # only, and every one from it on. Each call must give what it gives with
+  # no failure, or ZUSQL_ENOMEM with nothing of the input that failed, and
+  # the next run with no failure must be right. Before patch 6
+  # (tools/patches/libpg_query/0006-alloc-failure.patch) the second
+  # allocation's failure crashed the runner.
+  skip_on_cran()
+  root <- skip_if_no_source()
+  skip_if_no_c_toolchain()
+  res <- run_c_tests(root)
+  expect(grepl("^alloc ok [0-9]+$", res$alloc), c_tests_report(res))
+  # The sweep reached libpg_query's memory contexts, not only zusql's own
+  # tables: 110 allocations on macOS and Linux when written.
+  expect_gte(res$alloc_swept, 50L)
   expect_identical(res$status, 0L)
 })
 

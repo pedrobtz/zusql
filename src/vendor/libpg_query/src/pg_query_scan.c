@@ -92,6 +92,10 @@ PgQueryScanResult pg_query_scan(const char* input)
   pg_query_ScanResult *scan_result;
 
   ctx = pg_query_enter_memory_context();
+  if (ctx == NULL) {
+    result.error = pg_query_make_error("out of memory");
+    return result;
+  }
 
   MemoryContext parse_context = CurrentMemoryContext;
 
@@ -227,39 +231,32 @@ PgQueryScanTokensResult pg_query_scan_tokens(const char* input)
   PgQueryScanTokensResult result = {0};
 
   ctx = pg_query_enter_memory_context();
+  if (ctx == NULL) {
+    result.error = pg_query_make_error("out of memory");
+    return result;
+  }
 
   PG_TRY();
   {
     int n_tokens;
     PgQueryScanToken *tokens = scan_tokens(input, &n_tokens);
 
-    result.n_tokens = n_tokens;
+    /* zusql: result is set only once nothing can raise an error */
     if (n_tokens > 0)
     {
       // Note: This is intentionally malloc so exiting the memory context doesn't free this
-      result.tokens = malloc(sizeof(PgQueryScanToken) * n_tokens);
-      memcpy(result.tokens, tokens, sizeof(PgQueryScanToken) * n_tokens);
+      PgQueryScanToken *copy = malloc(sizeof(PgQueryScanToken) * n_tokens);
+
+      if (copy == NULL)
+        ereport(ERROR, (errcode(ERRCODE_OUT_OF_MEMORY), errmsg("out of memory")));
+      memcpy(copy, tokens, sizeof(PgQueryScanToken) * n_tokens);
+      result.tokens = copy;
     }
+    result.n_tokens = n_tokens;
   }
   PG_CATCH();
   {
-    ErrorData* error_data;
-    PgQueryError* error;
-
-    MemoryContextSwitchTo(ctx);
-    error_data = CopyErrorData();
-
-    // Note: This is intentionally malloc so exiting the memory context doesn't free this
-    error = malloc(sizeof(PgQueryError));
-    error->message   = strdup(error_data->message);
-    error->filename  = strdup(error_data->filename);
-    error->funcname  = strdup(error_data->funcname);
-    error->context   = NULL;
-    error->lineno    = error_data->lineno;
-    error->cursorpos = error_data->cursorpos;
-
-    result.error = error;
-    FlushErrorState();
+    result.error = pg_query_make_error_from_catch(ctx);
   }
   PG_END_TRY();
 

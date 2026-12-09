@@ -56,8 +56,9 @@ Rscript tools/ci-run-tests.R                 # the suite as CI runs it (installe
 tools/vendor/verify                          # src/vendor = pins + exactly the listed patches
 tools/vendor/libpg_query.sh vendor 18.1.0    # (re-)vendor libpg_query at a tag
 tools/vendor/libpg_query-fixtures.sh         # re-extract upstream's test cases
-make -C tests/c check                        # libpg_query's fixtures and test_glue, no R
+make -C tests/c check                        # libpg_query's fixtures, test_glue, test_alloc; no R
 make -C tests/c check CC=clang CFLAGS='-O1 -g -fsanitize=address,undefined'
+make -C tests/c alloc                        # test_alloc only (#26); build/test_alloc --fork counts crashes
 make -C tests/c mutation CC="$MULL_CC" CFLAGS=-g   # test_glue for Mull (mutation.yaml)
 Rscript tools/vendor/lean-linq-fixtures.R    # re-fetch lean-linq's goldens at D31's pin
 R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R  # alloc-failure.yaml's workload (installed)
@@ -119,7 +120,12 @@ with the ANTLR runtime for Spark.
   and the glue, and `test_glue.c`, the shared layer and PostgreSQL glue
   against independent oracles (Mull's target), both built without R
   headers and sharing `harness.h`; the base for the later fuzz
-  harnesses.
+  harnesses. `test_alloc.c` (#26) fails each allocation of the calls
+  zusql makes in turn, against a run with none failed: `GNUmakefile`
+  compiles `ALLOC_SOURCES` again with `fail_alloc.h` forced in, so
+  `fail_alloc.c` counts their `malloc`, `calloc`, `realloc` and
+  `strdup`. A libpg_query entry point zusql starts to call adds its
+  source there and its calls to `test_alloc.c` (design section 4.6).
 - `tests/testthat/fixtures/lean-linq/`: lean-linq's goldens at D31's pin,
   written by `tools/vendor/lean-linq-fixtures.R` with `SOURCE` and
   `LICENSE`; `postgres-wire.tsv` is the PostgreSQL golden after
@@ -189,8 +195,9 @@ at `@v1`:
 From Stage 2, also at `@v1`:
 
 - `alloc-failure.yaml`: `alloc-failure.yml` over
-  `tools/alloc-exercise.R`, counting runs that end in "zusql: out of
-  memory."; weekly, Sunday 04:23 UTC, on dispatch, and on pull requests
+  `tools/alloc-exercise.R`, which retries a call that ends in "zusql: out
+  of memory." once and checks the result, counting those runs ("ZUSQL_ENOMEM,
+  retried"); weekly, Sunday 04:23 UTC, on dispatch, and on pull requests
   under `full-ci` only.
 - `mutation.yaml`: `mutation.yml`, Mull over `src/zusql_common.c` and
   `src/zusql_pg.c` against `tests/c/test_glue.c` (`make -C tests/c
@@ -212,7 +219,8 @@ each in `DESCRIPTION`). `tools/vendor/verify` re-derives each tree.
   `src/vendor/libpg_query/`, vendored whole (D2) with PostgreSQL 18.6
   (PostgreSQL licence), upb 36.2 (BSD-3-Clause), `utf8_range` 36.2 (MIT)
   and xxHash 0.8.0 (BSD-2-Clause). Never the C++ `pg_query.pb.*` (D19).
-  Five patches, about 220 changed lines:
+  Six patches, about 500 changed lines (design section 4.6 sets the
+  ceiling at about a thousand):
   1. `0001-warnings-to-buffer`: `ereport(WARNING)` text to a per-thread
      buffer returned as `stderr_buffer` (upstream compiles its stderr pipe
      out and loses the text).
@@ -225,6 +233,17 @@ each in `DESCRIPTION`). `tools/vendor/verify` re-derives each tree.
   5. `0005-mingw-printf-format`: `gnu_printf` format checks under MinGW
      gcc (PostgreSQL 18's `PG_C_PRINTF_ATTRIBUTE`, upb's `UPB_PRINTF`);
      the `pg_config.h` patch D18 allows once a Windows check fails.
+  6. `0006-alloc-failure` (#26): a failed allocation in the calls zusql
+     makes is an "out of memory" error, not a crash.
+     `pg_query_enter_memory_context()` returns NULL instead of raising
+     with no handler, and all twelve callers check it;
+     `pg_query_make_error_from_catch()` copies a caught error with every
+     allocation checked, falling back to `pg_query_make_error()` (#410's
+     name) and then a static error; the token and split arrays are
+     checked. The wrappers zusql does not call yet keep their other
+     unchecked allocations: the stage that calls one extends this patch
+     and `tests/c/test_alloc.c` (design section 4.6). An upstream
+     candidate (pganalyze/libpg_query#389).
 
   Upstream's `-f`/`-W`/`-O` flags are not used (D18); `pg_config.h`'s
   32-bit block is left as it is on Win64 (D18).
