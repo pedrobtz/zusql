@@ -208,6 +208,28 @@ token-level functions answer for PostgreSQL.
   rows in `.agents/assurance.md` filled.
 - The `max_bytes` row added to the Limits table.
 
+**Deviations, 2026-12-09.**
+
+- `zusql_warning` from the stderr patch, listed under Stage 3, came here:
+  `sql_statements()`, `sql_valid()` and `sql_split()` already run the
+  parser that issues PostgreSQL's WARNINGs, and dropping them would have
+  been silent. Stage 3 keeps `line` and `column` on `zusql_parse_error`
+  and `zusql_depth_error`.
+- Stage 3's CI line calls its results "the first native results held in
+  external pointers"; this stage's `.Call` already holds its result rows
+  (`zusql_result`) in an external pointer with a finalizer while it
+  builds R vectors. The tier stays `quick`, since Stage 3 is `full` and
+  builds on it, and a step-100 gctorture run was dispatched on this
+  stage's branch.
+- Every function takes `limits = sql_limits()` (design D32): §5 named
+  `sql_limits()` but not how a call receives it.
+- Not in the Tests list, added: `tests/c/test_glue.c` (run by
+  `test-vendor.R`), the C tests of `zusql_common.c` and `zusql_pg.c` that
+  `mutation.yml` mutates against; `test-statements.R` (kinds against
+  `parse` fixtures' JSON, `is_query`, `sql_valid()`, warnings).
+- Recorded in design §4 ("As built from Stage 2"), §5 and §8.2 ("As
+  built"), D31 (#24, folded into this stage) and D32.
+
 **Design.** [§5](design.md#5-public-r-api-proposed),
 [§8.2](design.md#82-statements-tokens-parameters-and-splitting), D6, D15.
 
@@ -232,7 +254,9 @@ input.
 - `sql_parse()` with `tree = "table"`, `"json"` and `"list"`; protobuf
   and input kept as attributes (D8).
 - `zusql_parse_error` with `dialect`, `position`, `line`, `column`;
-  `zusql_depth_error`; `zusql_warning` from the stderr patch.
+  `zusql_depth_error`; `zusql_warning` from the stderr patch (relayed
+  since Stage 2, see its deviations; `sql_parse()` relays it the same
+  way).
 - `fuzz.yml` with a parser harness over the glue (seeded from the
   fixtures and corpus) and upstream's `fuzz_parser.c`, with a
   `reach-floor`.

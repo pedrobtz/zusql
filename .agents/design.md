@@ -319,6 +319,15 @@ One shared object holds four parsers behind one R layer:
    fingerprints and normalisation (§8), and limits (§5).
 4. **R**: argument checks, vectorisation, conditions, and §7's logic.
 
+As built from Stage 2 (2026-12-09, #4): `zusql_common.c` is free of R,
+as the glue is (D9). It holds the intermediate form (token and statement
+rows, the parser's warnings, the error that stopped a call), UTF-8
+validation, byte to character offsets and the `max_bytes` check;
+`src/zusql.c`, the only file that includes R, turns that form into
+vectors. So `tests/c` and the mutation build test all of the shared C
+without R, and only the `.Call` layer needs the R suite. Item 3's "to R
+data frames" happens in `zusql.c`, from rows `zusql_common.c` built.
+
 ### 4.1 PostgreSQL: libpg_query
 
 The files libpg_query's `Makefile` compiles, namely `src/*.c`,
@@ -653,7 +662,22 @@ Conditions inherit from `zusql_error`: `zusql_parse_error` (with
 `dialect`, `position`, `line`, `column`, statement), `_dialect_error`
 (a PostgreSQL-only function called with another dialect, or an unknown
 dialect), `_deparse_error`, `_encoding_error`, `_limit_error`,
-`_depth_error`; warnings are `zusql_warning`. Against `dbplyr` (60
+`_depth_error`; warnings are `zusql_warning`.
+
+As built in Stage 2 (2026-12-09, #4): every condition from a vectorised
+function names the element of `x` it concerns in `input`.
+`zusql_parse_error` has `dialect`, `input` and `position`, a 1-based
+character offset (`NA` when the parser gives none); `line`, `column`
+and the statement come with `sql_parse()` (roadmap Stage 3).
+`zusql_encoding_error` has `input` and `byte`, the 1-based byte that
+starts no UTF-8 character (RFC 3629: no overlong forms, no surrogates,
+nothing past U+10FFFF); `zusql_limit_error` has `input`, `limit`,
+`value` and `size`; `zusql_dialect_error` has `dialect`; a
+`zusql_warning` has `dialect` and `input`. A bad argument other than
+`dialect` (`x` not a character vector, `limits` not from
+`sql_limits()`) is a plain `zusql_error`: no subclass above fits it. An
+allocation failure inside zusql's C or libpg_query is a plain
+`zusql_error`, "zusql: out of memory.". Against `dbplyr` (60
 `sql_*` exports), `dplyr`, `duckdb` and `DBI` nothing collides;
 `sql_parse()` and `sql_dialects()` collide with `polyglotSQL` 0.1.3, and
 `sql_parse()` and `sql_split()` with `sqlparseR`. The names are kept
@@ -811,6 +835,37 @@ versions, so only names reach R.
 position: `$1` (PostgreSQL, DuckDB), `?` and `?1` (SQLite, DuckDB,
 Spark), `:name` (SQLite, Spark), `@name` and `$name` (SQLite), each as
 its tokenizer recognises it.
+
+As built for PostgreSQL in Stage 2 (2026-12-09, #4):
+
+- `kind` is libpg_query's name for the root node, as its JSON spells it
+  (`"SelectStmt"`, `"CreateStmt"`), never translated (D12).
+- `is_query` is `TRUE` for the statements PostgreSQL plans as queries
+  (`SelectStmt`, which covers `VALUES` and `TABLE`, `InsertStmt`,
+  `UpdateStmt`, `DeleteStmt`, `MergeStmt`) and `FALSE` for the rest,
+  exactly the complement of `pg_query_is_utility_stmt()`: `EXPLAIN`,
+  `CREATE TABLE AS`, `COPY (query)`, `PREPARE` and `DECLARE` are utility
+  statements whatever query they hold.
+- `sql_split()` returns a character vector with integer attributes
+  `input`, `start` and `end`; `input` because it is vectorised. Its
+  statements are those of `sql_statements()`, which starts each at its
+  first token and runs the last to the end of the element when
+  libpg_query gives it no length. The scanner, used only for an element
+  the parser rejects, starts each statement just after the previous
+  `;`, and keeps only stretches with a keyword in them, as
+  `pg_query_split_with_scanner()` does. The `;` that ends a statement is
+  never in its text.
+- `sql_valid()` is `FALSE` for an element the grammar rejects and `NA`
+  for `NA`; an encoding error, a limit or an allocation failure is still
+  raised, since none of them says whether the SQL is valid.
+- `sql_parameters()` is the `"parameter"` rows of `sql_tokens()`:
+  PostgreSQL's scanner reports `$n` as `PARAM`, and its `?` is an
+  operator and `:name` a `:` and an identifier, so neither is a
+  parameter.
+- PostgreSQL's WARNINGs (patch 1's buffer) are relayed as
+  `zusql_warning`s, one per line, from `sql_statements()`,
+  `sql_valid()` and `sql_split()`. libpg_query returns the warnings of
+  an element its parser accepts only.
 
 ## 9. Dialect specifics, deparsing and PL/pgSQL
 
@@ -1102,7 +1157,26 @@ any of them.
   PostgreSQL and SQLite golden files are a test corpus (§10), pinned to a
   commit and committed as fixtures with lean-linq's licence noted in
   `inst/COPYRIGHTS`. Only its goldens are used; no Lean toolchain runs in
-  CI or on the maintainer's machine.
+  CI or on the maintainer's machine. The pin is commit
+  `96093f6054838b2654a2391e4ab67e89caccd0b8` (2026-11-21, lean-toolchain
+  v4.35.0), named 2026-12-09 (#24). It is shared with `zulinq` (RFC 0084,
+  D14), whose exporter is built against the same commit, so the SQL these
+  tests parse is the SQL `zulinq` emits: the two pins move together, and
+  `zulinq` applies the same `:name` to `$k` rewrite, which
+  `tools/vendor/lean-linq-fixtures.R` mirrors from lean-linq's
+  `LeanLinq/Driver/Postgres.lean` and `Wire.lean` at the pin (it stops if
+  either file changes).
+- **D32.** Added 2026-12-09 (Stage 2, #4): limits are an argument, never
+  an option. Every function that reads SQL takes `limits = sql_limits()`,
+  and `sql_limits()` returns a classed list that is checked again when
+  used, since a list can be edited. A session-wide option would change a
+  call's result without the call saying so, which D15 rules out for
+  `dialect`; the family passes limits the same way (`zuhtml`'s
+  `html_limits()`, `zuarchive`'s `archive_limits()`, `zujose`'s
+  `jose_limits()`). A limit's unit is in its name; `max_bytes` counts the
+  bytes of one element of `x` in UTF-8, checked before any parser reads
+  it. §5's `sql_limits()` signature stands; `max_nodes` arrives with the
+  node table (Stage 3).
 
 ## 13. Acceptance criteria for v0.1.0
 
