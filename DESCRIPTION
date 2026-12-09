@@ -17,7 +17,9 @@ Authors@R: c(
     person("Yibo", "Cai", role = "cph",
            comment = "utf8_range, bundled in src/vendor/libpg_query/vendor/upb"),
     person("Yann", "Collet", role = "cph",
-           comment = "xxHash, bundled in src/vendor/libpg_query/vendor/xxhash"))
+           comment = "xxHash, bundled in src/vendor/libpg_query/vendor/xxhash"),
+    person("Nick", "Palladinos", role = "cph",
+           comment = "lean-linq's golden SQL, in tests/testthat/fixtures/lean-linq"))
 Description: Parses SQL with the grammar each engine uses itself, for
     'PostgreSQL', 'SQLite', 'Spark SQL' and 'DuckDB', and returns the result
     to R as data: statements, validity, tokens, parameters, a flat table of

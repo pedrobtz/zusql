@@ -1,0 +1,11 @@
+lean-linq commit 96093f6054838b2654a2391e4ab67e89caccd0b8 (2026-11-21, lean-toolchain leanprover/lean4:v4.35.0), from https://github.com/palladin/lean-linq/tree/96093f6054838b2654a2391e4ab67e89caccd0b8
+Written by tools/vendor/lean-linq-fixtures.R; licence: lean-linq's (MIT,
+LICENSE beside this file). Pinned by design D31 and shared with zulinq
+(RFC 0084, D14): the two move together.
+
+7b53863829df07b77e674e983cc96fd388eb83a0def53a50eeeb6f42e5ab8339  Tests/golden/postgres.golden
+9e657aa5dfea44287b638c2a3850a91044aedddbe54abe5a93724aac931e0a51  Tests/golden/sqlite.golden
+df7c6b1690d1235d4f029aed655674bc4ba2b0027a55d067ea2c4673c141875d  LICENSE
+ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c  lean-toolchain
+099658f4aa5841a05769c3555aa38ec1eaed6ff3240dd167d44560f60991d336  LeanLinq/Driver/Postgres.lean
+9deee77103d8ecc3bef194fb2094988cbd16c35dd78ec22a4a1242b7b00ce862  LeanLinq/Driver/Wire.lean
