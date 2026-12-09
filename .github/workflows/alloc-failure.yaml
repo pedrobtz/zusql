@@ -15,9 +15,11 @@ permissions:
 jobs:
   # Fails each allocation of tools/alloc-exercise.R in turn, R's and
   # libpg_query's included (roadmap Stage 2, #4), and requires every run to
-  # survive and end with an error that says why: R's "cannot allocate", or
-  # zusql's "zusql: out of memory." (ZUSQL_ENOMEM, R/native.R), which also
-  # counts the runs where the failure reached zusql's own C or libpg_query.
+  # survive: it ends with an error that says why (R's "cannot allocate"), or
+  # with the right results when the failure reached zusql's own C or
+  # libpg_query, whose "zusql: out of memory." (ZUSQL_ENOMEM, R/native.R)
+  # the workload retries once and reports as "ZUSQL_ENOMEM, retried" (#26).
+  # target-pattern counts those runs.
   alloc-failure:
     if: >-
       github.event_name != 'pull_request'
@@ -29,7 +31,7 @@ jobs:
       # R words its allocation failures several ways (allocVector, R_Calloc,
       # R_Realloc, R_AllocStringBuffer), and the shell running `run` its own.
       expect-pattern: "cannot allocate|could not allocate|Could not allocate|could not re-allocate|memory exhausted|out of memory|out of virtual memory"
-      target-pattern: "zusql: out of memory"
+      target-pattern: "ZUSQL_ENOMEM, retried|zusql: out of memory"
       max-allocations: 1500
       # R's own crashes on a failed allocation (TRE regex, gzfile), by
       # their top R frame; a crash under .Call() into zusql never matches.
