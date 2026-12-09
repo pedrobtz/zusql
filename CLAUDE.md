@@ -141,7 +141,8 @@ at `@v1`:
 
 - `native-checks.yaml`: `sanitizers.yml` (with `NOT_CRAN=true`, so
   `tests/c` runs instrumented), `valgrind.yml`, `lto.yml`, `rchk.yml`,
-  `analyzers.yml`, `cran-special.yml`; weekly, Sunday 03:41 UTC.
+  `analyzers.yml` (with `skip: src/vendor`: libpg_query is too large for
+  `-fanalyzer`), `cran-special.yml`; weekly, Sunday 03:41 UTC.
 - `gctorture.yaml`: `gctorture.yml`, daily 03:17 UTC.
 - `vendor.yaml`: `vendor.yml` with `verify: tools/vendor/verify` and
   `must-update: src/vendor/PROVENANCE` (the PROVENANCE layout, not the

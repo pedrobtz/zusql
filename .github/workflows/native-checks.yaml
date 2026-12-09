@@ -80,6 +80,14 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/analyzers.yml@v1
+    with:
+      # libpg_query, PostgreSQL's parser in about 100 files, compiles without
+      # the analyzer: under -fanalyzer cc1 was killed for memory on
+      # pg_query_outfuncs_protobuf.c (it includes the 4 MB pg_query.upb.h)
+      # after seven minutes and a dozen objects. Its findings would not gate
+      # (vendored code, not ours to fix in place). zusql's own C is analysed.
+      skip: |
+        src/vendor
 
   cran-special:
     if: >-
