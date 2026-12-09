@@ -1,0 +1,36 @@
+on:
+  # No `push:`: a pull request already checks its merge with main, and the
+  # schedule checks main (r-actions README, "Pushes to main").
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  schedule:
+    - cron: "29 3 * * 0"
+  workflow_dispatch:
+
+name: vendor
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# src/vendor/ must be each library at the commit src/vendor/PROVENANCE pins
+# plus exactly the patches it lists (tools/vendor/verify, which also checks
+# that leaving a patch out fails). A pull request that changes a file under
+# src/vendor/ must change PROVENANCE too. The inputs follow zusql's layout,
+# PROVENANCE and tools/patches/, not the README's manifest default.
+jobs:
+  vendor:
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:vendor'))
+    uses: pedrobtz/r-actions/.github/workflows/vendor.yml@v1
+    with:
+      vendor-dir: src/vendor
+      verify: tools/vendor/verify
+      must-update: |
+        src/vendor/PROVENANCE

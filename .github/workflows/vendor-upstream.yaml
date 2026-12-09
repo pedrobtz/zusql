@@ -1,0 +1,25 @@
+on:
+  schedule:
+    # Weekly, in zusql's Sunday slot: the pin watch of design D20. A new
+    # upstream release is not urgent; re-pins are batched (D20).
+    - cron: "53 3 * * 0"
+  workflow_dispatch:
+
+name: vendor-upstream
+
+# Files an issue when libpg_query has a release newer than the tag in
+# src/vendor/PROVENANCE. Not started by pull requests.
+jobs:
+  upstream:
+    uses: pedrobtz/r-actions/.github/workflows/vendor-upstream.yml@v1
+    permissions:
+      contents: read
+      issues: write
+    with:
+      upstream-repo: pganalyze/libpg_query
+      # From 18.0.0 tags are <major>.<minor>.<patch>; the older lines'
+      # releases (17-6.2.5, ...) would otherwise count as the latest.
+      tag-pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+      current-version: >-
+        awk '/^Library: / { on = ($2 == "libpg_query") }
+        on && /^Tag: / { print $2; exit }' src/vendor/PROVENANCE
