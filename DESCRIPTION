@@ -1,17 +1,29 @@
 Package: zusql
-Title: What the Package Does (One Line, Title Case)
+Title: Parse SQL in Four Dialects as Data
 Version: 0.0.0.9000
 Authors@R: 
-    person("First", "Last", , "first.last@example.com", role = c("aut", "cre"))
-Description: What the package does (one paragraph).
+    person("Pedro", "Baltazar", , "pedrobtz@gmail.com", role = c("aut", "cre", "cph"))
+Description: Parses SQL with the grammar each engine uses itself, for
+    'PostgreSQL', 'SQLite', 'Spark SQL' and 'DuckDB', and returns the result
+    to R as data: statements, validity, tokens, parameters, a flat table of
+    parse-tree nodes, the relations and paths a query reads and writes, and
+    fingerprints that group queries differing only in constants. Every call
+    names its dialect, and a statement that the dialect's grammar rejects is
+    reported as an error rather than approximated with another grammar.
 License: MIT + file LICENSE
-Config/roxygen2/version: 8.1.1
-Encoding: UTF-8
-Roxygen: list(markdown = TRUE)
+URL: https://github.com/pedrobtz/zusql, https://pedrobtz.github.io/zusql/
+BugReports: https://github.com/pedrobtz/zusql/issues
+Depends: R (>= 4.1)
 Suggests: 
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0)
-Config/testthat/edition: 3
-URL: https://pedrobtz.github.io/zusql/
+    RSQLite,
+    testthat (>= 3.2.0),
+    withr,
+    zujson (>= 0.1.0)
 VignetteBuilder: knitr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
+Encoding: UTF-8
+Language: en-GB
+Roxygen: list(markdown = TRUE)
