@@ -24,6 +24,7 @@ Patches: SHA-256 and file under tools/patches/libpg_query/, applied in this orde
  152a94bc8c3815660345767de33a5b07e61e7851666147038ec732ef93fabbf8  0002-no-process-exit.patch
  1b83ed957712812af1b2c5c7e04f275610118aafa84aef09cd3625ae7eae2025  0003-cran-warnings.patch
  69b3bb639eeff2681adcc87db99a6a567bf6461b923960aa1a754e73fec8e9c0  0004-exit-reentrant.patch
+ bb9786710ef42a111373b801c8a6c5b108ba59dafb0da6ab7a54b16044f027a5  0005-mingw-printf-format.patch
 Files: SHA-256 of each upstream file before patching
  f9352c20940619a380a5e9f23cebe34d8f797cfbd747fc236a7a3e5fc8ef9b41  LICENSE
  f442d3ec6475772c6d2b9c38ea5ddd912e0faeca640a142b90ac1ff22d5fd4b3  pg_query.h

@@ -284,8 +284,14 @@ Error, UINTPTR_MAX is undefined
 #define UPB_FORCEINLINE __inline__ __attribute__((always_inline)) static
 #define UPB_NOINLINE __attribute__((noinline))
 #define UPB_NORETURN __attribute__((__noreturn__))
+#if defined(__MINGW32__) && !defined(__clang__)
+/* zusql: MinGW's gcc checks "printf" formats as msvcrt's, without %zu */
+#define UPB_PRINTF(str, first_vararg) \
+  __attribute__((format(gnu_printf, str, first_vararg)))
+#else
 #define UPB_PRINTF(str, first_vararg) \
   __attribute__((format(printf, str, first_vararg)))
+#endif
 #elif defined(_MSC_VER)
 #define UPB_NOINLINE
 #define UPB_FORCEINLINE static

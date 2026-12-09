@@ -165,7 +165,7 @@ each in `DESCRIPTION`). `tools/vendor/verify` re-derives each tree.
   `src/vendor/libpg_query/`, vendored whole (D2) with PostgreSQL 18.6
   (PostgreSQL licence), upb 36.2 (BSD-3-Clause), `utf8_range` 36.2 (MIT)
   and xxHash 0.8.0 (BSD-2-Clause). Never the C++ `pg_query.pb.*` (D19).
-  Four patches, about 200 changed lines:
+  Five patches, about 220 changed lines:
   1. `0001-warnings-to-buffer`: `ereport(WARNING)` text to a per-thread
      buffer returned as `stderr_buffer` (upstream compiles its stderr pipe
      out and loses the text).
@@ -175,9 +175,12 @@ each in `DESCRIPTION`). `tools/vendor/verify` re-derives each tree.
      check counts as significant (gcc 15, clang 23, `-Wall -pedantic`).
   4. `0004-exit-reentrant`: `pg_query_exit()` safe with nothing parsed and
      re-entrant after (the unload/reload path); an upstream candidate.
+  5. `0005-mingw-printf-format`: `gnu_printf` format checks under MinGW
+     gcc (PostgreSQL 18's `PG_C_PRINTF_ATTRIBUTE`, upb's `UPB_PRINTF`);
+     the `pg_config.h` patch D18 allows once a Windows check fails.
 
-  Upstream's `-f`/`-W`/`-O` flags are not used (D18), and `pg_config.h` is
-  not patched for Windows (D18).
+  Upstream's `-f`/`-W`/`-O` flags are not used (D18); `pg_config.h`'s
+  32-bit block is left as it is on Win64 (D18).
 
 Planned (design section 4): SQLite's `parse.y` and `tokenize.c` through
 Lemon, the ANTLR 4.13.2 C++ runtime with Spark 4.3.0's and Delta's

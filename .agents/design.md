@@ -509,7 +509,7 @@ protobuf path is about 0.53 MB; the 4.09 MB `pg_query.upb.h` is a header
 and is not installed. The vendoring stage and each dialect's parser stage re-measure.
 
 Re-measured by the vendoring stage (Stage 1, #3) on 2026-12-09, with
-libpg_query 18.1.0 and its four patches (§4.6) as the only native code:
+libpg_query 18.1.0 and its five patches (§4.6) as the only native code:
 
 | Measure | Value |
 | --- | --- |
@@ -559,8 +559,8 @@ few hundred lines, the alternative build of D19 becomes the plan.
 CI runs `nm -u` on the built objects and fails on `stdout`, `stderr`,
 `printf`, `abort`, `exit` and the system RNG.
 
-**As vendored (Stage 1, 2026-12-09).** Four libpg_query patches, about
-200 changed lines in all, so D19's alternative build is not needed. Each
+**As vendored (Stage 1, 2026-12-09).** Five libpg_query patches, about
+220 changed lines in all, so D19's alternative build is not needed. Each
 is described in its own header and listed in `src/vendor/PROVENANCE`:
 
 1. `0001-warnings-to-buffer`. In 18.1.0 the stderr redirection above is
@@ -580,6 +580,14 @@ is described in its own header and listed in `src/vendor/PROVENANCE`:
    freelist. On macOS a shared object with thread-local variables stays
    mapped after `dlclose()`, so a reload parsed in freed memory. A
    candidate for upstream.
+5. `0005-mingw-printf-format`, the `pg_config.h` patch D18 holds back
+   until a Windows check fails, and it did: MinGW's gcc checks
+   `format(printf)` against msvcrt, without `%zu`, so R CMD check on
+   Windows counted 37 `%z` warnings and their follow-ons as significant.
+   libpg_query's MinGW block picks `gnu_printf` through
+   `PG_PRINTF_ATTRIBUTE`, which PostgreSQL 18's `c.h` now redefines from
+   `PG_C_PRINTF_ATTRIBUTE`; the patch sets that too, and upb's
+   `UPB_PRINTF` likewise. Format checks only; the 32-bit block stays.
 
 `src/Makevars` also passes `-DPGDLLEXPORT=` (not on Windows, where
 `win32.h` defines it): PostgreSQL marks three PL/pgSQL functions
@@ -944,9 +952,10 @@ any of them.
 - **D2 (C).** Vendor libpg_query whole at a release tag, with the two
   §4.6 patches and no others; no hand-trimming in v0.1.0 (D19).
   Upstream's compiler flags are not carried over (D18). Amended by the
-  vendoring stage on 2026-12-09: four patches, the two plus one for the
-  compiler warnings R CMD check counts and one making `pg_query_exit()`
-  safe for `R_unload_zusql` (§4.6, "As vendored").
+  vendoring stage on 2026-12-09: five patches, the two plus one for the
+  compiler warnings R CMD check counts, one making `pg_query_exit()`
+  safe for `R_unload_zusql`, and D18's `pg_config.h` patch for MinGW's
+  format checks (§4.6, "As vendored").
 - **D3 (C).** A minimal JSON walker in C builds PostgreSQL's node table,
   not `zujson`: the JSON is the vendored code's own output, `zujson` has
   no C API, and its list route costs a second pass and a depth cap.
@@ -1013,7 +1022,10 @@ any of them.
   turns off `USE_FLOAT8_BYVAL` and truncates `%zu` and `%p` in
   PostgreSQL's own `snprintf` but touches no parse; this is reported
   upstream. Upstream's `-f`, `-W` and `-O` flags are dropped, since CRAN
-  warns on them.
+  warns on them. On 2026-12-09 the Windows check failed (MinGW's
+  `printf` format archetype), so `0005-mingw-printf-format` patches the
+  MinGW block of `pg_config.h`; the 32-bit block is left as it is
+  (§4.6, "As vendored").
 - **D19 (C).** Accept the installed-size NOTE and explain it in
   `cran-comments.md` as compiled code in `libs`. Never ship libpg_query's
   C++ `pg_query.pb.*` files (11.6 MB). Dropping upb saves about 0.5 MB at
@@ -1087,6 +1099,8 @@ are kept. The numbers stay so that references elsewhere resolve.
 
 - **Q1.** Does Rtools build the tree unchanged? Very likely, with no
   `pg_config.h` patch; upstream's compiler flags are dropped (D18).
+  Answered by Stage 1: it builds, but R CMD check needed a five-line
+  `pg_config.h` patch for MinGW's format checks (D18).
 - **Q2.** Size: accept the NOTE (D19).
 - **Q3.** Following four upstreams: grammar re-pins are minor versions,
   batched at most quarterly, watched weekly (D20).

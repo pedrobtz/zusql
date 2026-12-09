@@ -957,6 +957,11 @@
 #define PG_PRINTF_ATTRIBUTE printf
 #elif defined(__MINGW32__) || defined(__MINGW64__) || defined(__MSYS__) || defined(__CYGWIN__)
 #define PG_PRINTF_ATTRIBUTE gnu_printf
+/* zusql: PostgreSQL 18's c.h takes the archetype from these two */
+#undef PG_C_PRINTF_ATTRIBUTE
+#define PG_C_PRINTF_ATTRIBUTE gnu_printf
+#undef PG_CXX_PRINTF_ATTRIBUTE
+#define PG_CXX_PRINTF_ATTRIBUTE gnu_printf
 #endif
 #if defined(__MINGW32__) || defined(__MINGW64__) || defined(__MSYS__) || defined(__CYGWIN__)
 #undef HAVE_MBSTOWCS_L
