@@ -28,7 +28,7 @@ r_config <- function(var) {
   if (length(out) == 0L || !is.null(attr(out, "status"))) "" else trimws(out[[1]])
 }
 
-# Runs `make check` in tests/c once and returns the runner's output lines
+# Runs `make check` in tests/c once and returns the runners' output lines
 # and status, with the build's own output kept for a failure message.
 run_c_tests <- function(root) {
   if (!is.null(c_tests_env$result)) {
@@ -62,6 +62,8 @@ run_c_tests <- function(root) {
     # The runner's last line, "ok N" or "FAILED k of N"; "" when it did not
     # get that far.
     summary = utils::tail(c("", grep("^(ok [0-9]+|FAILED [0-9]+ of [0-9]+)$", out, value = TRUE)), 1L),
+    # test_glue's, "glue ok N" or "glue FAILED k of N", after test_vendor's.
+    glue = utils::tail(c("", grep("^glue (ok [0-9]+|FAILED [0-9]+ of [0-9]+)$", out, value = TRUE)), 1L),
     fails = grep("^FAIL ", out, value = TRUE),
     stdout = captured("captured-stdout"),
     stderr = captured("captured-stderr")
