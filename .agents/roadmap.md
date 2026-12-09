@@ -143,6 +143,16 @@ binary that builds without R.
   patches.
 - Every Tests line exists, uses its oracle, and was seen to fail.
 
+**Deviation, 2026-12-09.** `PROVENANCE` lists four patches, not two
+(about 200 changed lines, under §4.6's few hundred): the two planned, plus
+`0003-cran-warnings` (R CMD check's significant warnings and upb's
+diagnostic pragmas under gcc 15 and clang 23) and `0004-exit-reentrant`
+(`pg_query_exit()`, which `R_unload_zusql` calls, crashed with nothing
+parsed and left freed memory for the next parse after a reload). The
+exit criterion reads "upstream plus exactly the listed patches";
+`tools/vendor/verify` checks that. Recorded in design §4.6 ("As
+vendored") and D2.
+
 **Design.** [§4.1](design.md#41-postgresql-libpg_query),
 [§4.5](design.md#45-size), [§4.6](design.md#46-patches), D1, D2, D18, D19.
 
