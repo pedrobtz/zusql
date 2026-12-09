@@ -1,0 +1,3 @@
+LIBRARY zusql.dll
+EXPORTS
+ R_init_zusql
