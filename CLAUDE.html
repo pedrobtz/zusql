@@ -45,11 +45,11 @@
 <div class="section level2">
 <h2 id="what-this-is">What this is<a class="anchor" aria-label="anchor" href="#what-this-is"></a></h2>
 <p><code>zusql</code> parses SQL in four dialects, PostgreSQL, SQLite, Spark SQL and DuckDB, each with its own engine’s grammar, and returns the result to R as data: statements, validity, tokens, parameters, a flat node table, the relations and paths a query reads and writes, and fingerprints. PostgreSQL adds libpg_query’s fingerprints, deparsing, column references and PL/pgSQL. Its callers are R code handling SQL it did not write; <code>zuspark</code> and <code>zugodb</code> are the first. No <code>Imports</code>, no <code>LinkingTo</code>; C and C++17 with four vendored grammars. It is not a database client, a dialect guesser, a transpiler or a formatter, and it never approximates one dialect’s grammar with another’s.</p>
-<p><a href=".agents/design.html"><code>.agents/design.md</code></a> is the specification, adopted from RFC 0066, and it outranks this file. Its section 12 decisions (D1 to D30) are cited by number throughout.</p>
+<p><a href=".agents/design.html"><code>.agents/design.md</code></a> is the specification, adopted from RFC 0066, and it outranks this file. Its section 12 decisions (D1 to D32) are cited by number throughout.</p>
 </div>
 <div class="section level2">
 <h2 id="current-state">Current state<a class="anchor" aria-label="anchor" href="#current-state"></a></h2>
-<p>Scaffolded 2026-12-09 with <code>create-pkg.sh</code>. Stage 1 (#3) vendored libpg_query 18.1.0 and exported <code><a href="reference/zusql_info.html">zusql_info()</a></code> and <code><a href="reference/sql_dialects.html">sql_dialects()</a></code> (PostgreSQL only); nothing parses SQL from R yet. The roadmap in <code>.agents/roadmap.md</code> takes it to v0.1.0.</p>
+<p>Scaffolded 2026-12-09 with <code>create-pkg.sh</code>. Stage 1 (#3) vendored libpg_query 18.1.0 and exported <code><a href="reference/zusql_info.html">zusql_info()</a></code> and <code><a href="reference/sql_dialects.html">sql_dialects()</a></code> (PostgreSQL only). Stage 2 (#4) added the shared layer and, for PostgreSQL, <code><a href="reference/sql_tokens.html">sql_tokens()</a></code>, <code><a href="reference/sql_parameters.html">sql_parameters()</a></code>, <code><a href="reference/sql_statements.html">sql_statements()</a></code>, <code><a href="reference/sql_statements.html">sql_valid()</a></code>, <code><a href="reference/sql_statements.html">sql_split()</a></code> and <code><a href="reference/sql_limits.html">sql_limits()</a></code>; no parse tree reaches R yet (<code>sql_parse()</code> is Stage 3). The roadmap in <code>.agents/roadmap.md</code> takes it to v0.1.0.</p>
 </div>
 <div class="section level2">
 <h2 id="versions-and-dependents">Versions and dependents<a class="anchor" aria-label="anchor" href="#versions-and-dependents"></a></h2>
@@ -62,17 +62,22 @@
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="ex">tools/vendor/verify</span>                          <span class="co"># src/vendor = pins + exactly the listed patches</span></span>
 <span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="ex">tools/vendor/libpg_query.sh</span> vendor 18.1.0    <span class="co"># (re-)vendor libpg_query at a tag</span></span>
 <span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a><span class="ex">tools/vendor/libpg_query-fixtures.sh</span>         <span class="co"># re-extract upstream's test cases</span></span>
-<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="fu">make</span> <span class="at">-C</span> tests/c check                        <span class="co"># libpg_query's fixtures, no R involved</span></span>
-<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a><span class="fu">make</span> <span class="at">-C</span> tests/c check CC=clang CFLAGS=<span class="st">'-O1 -g -fsanitize=address,undefined'</span></span></code></pre></div>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="fu">make</span> <span class="at">-C</span> tests/c check                        <span class="co"># libpg_query's fixtures and test_glue, no R</span></span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a><span class="fu">make</span> <span class="at">-C</span> tests/c check CC=clang CFLAGS=<span class="st">'-O1 -g -fsanitize=address,undefined'</span></span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a><span class="fu">make</span> <span class="at">-C</span> tests/c mutation CC=<span class="st">"</span><span class="va">$MULL_CC</span><span class="st">"</span> CFLAGS=-g   <span class="co"># test_glue for Mull (mutation.yaml)</span></span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a><span class="ex">Rscript</span> tools/vendor/lean-linq-fixtures.R    <span class="co"># re-fetch lean-linq's goldens at D31's pin</span></span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a><span class="va">R_ENABLE_JIT</span><span class="op">=</span>0 <span class="ex">Rscript</span> tools/alloc-exercise.R  <span class="co"># alloc-failure.yaml's workload (installed)</span></span></code></pre></div>
 <p><code>tests/testthat/test-vendor.R</code> builds <code>tests/c</code> itself with R’s compiler and flags (<code>make -C tests/c -f &lt;R Makeconf&gt; [-f ~/.R/Makevars] -f GNUmakefile BUILD=&lt;tmp&gt; check</code>); it skips on CRAN, so run the suite with <code>NOT_CRAN=true</code> (devtools sets it) to include it. That build recompiles libpg_query, about a minute.</p>
 </div>
 <div class="section level2">
 <h2 id="architecture">Architecture<a class="anchor" aria-label="anchor" href="#architecture"></a></h2>
 <p>See design section 4; filled in as stages land. C so far; C++17 arrives with the ANTLR runtime for Spark.</p>
 <ul><li>
-<code>src/zusql.c</code>: registration and the <code>.Call</code> entry points. The only file that includes R. <code>R_init_zusql</code> is the one exported symbol (attribute <code>visible</code>, <code>$(C_VISIBILITY)</code> for the rest; <code>src/zusql-win.def</code> on Windows). <code>R_unload_zusql</code> is static and registered as a <code>.C</code> routine, because R finds it through <code>R_dlsym()</code> and dynamic lookup is off; it calls <code>pg_query_exit()</code>.</li>
+<code>src/zusql.c</code>: registration and the <code>.Call</code> entry points. The only file that includes R. <code>R_init_zusql</code> is the one exported symbol (attribute <code>visible</code>, <code>$(C_VISIBILITY)</code> for the rest; <code>src/zusql-win.def</code> on Windows). <code>R_unload_zusql</code> is static and registered as a <code>.C</code> routine, because R finds it through <code>R_dlsym()</code> and dynamic lookup is off; it calls <code>pg_query_exit()</code>. <code>C_zusql_run(x, what, max_bytes)</code> runs one of <code><a href="reference/sql_tokens.html">sql_tokens()</a></code>, <code><a href="reference/sql_statements.html">sql_statements()</a></code>, <code><a href="reference/sql_statements.html">sql_valid()</a></code> and <code><a href="reference/sql_statements.html">sql_split()</a></code> over a character vector: it holds the <code>zusql_result</code> in an external pointer with a finalizer while it builds the R vectors, and returns rows, warnings and the error that stopped it, which <code>R/native.R</code> raises.</li>
 <li>
-<code>src/zusql_pg.c</code>, <code>src/zusql_pg.h</code>: the PostgreSQL glue, free of R (D9), so <code>tests/c</code> links it without R. <code>zusql_pg_parts()</code> gives <code><a href="reference/zusql_info.html">zusql_info()</a></code>’s rows from the compiled headers and <code>src/zusql_pins.h</code>.</li>
+<code>src/zusql_common.c</code>, <code>src/zusql_common.h</code>: the shared layer, free of R (D9; design section 4, “As built from Stage 2”). <code>zusql_result</code> holds token and statement rows, warnings and the error (status <code>ZUSQL_OK</code>, <code>_ENOMEM</code>, <code>_EENCODING</code>, <code>_ELIMIT</code>, <code>_EPARSE</code>); a failed input leaves no rows (D7). <code>zusql_utf8_valid_prefix()</code> (RFC 3629), <code>zusql_cursor_*</code> (byte to 1-based character offsets, D6) and <code>zusql_check_input()</code> (<code>max_bytes</code>, then UTF-8) are what every dialect’s glue uses.</li>
+<li>
+<code>src/zusql_pg.c</code>, <code>src/zusql_pg.h</code>: the PostgreSQL glue, free of R (D9), so <code>tests/c</code> links it without R. <code>zusql_pg_parts()</code> gives <code><a href="reference/zusql_info.html">zusql_info()</a></code>’s rows from the compiled headers and <code>src/zusql_pins.h</code>. <code>zusql_pg_tokens()</code>, <code>zusql_pg_statements()</code> (<code>pg_query_raw_parse()</code>, kind from libpg_query’s node names, <code>is_query</code>) and <code>zusql_pg_split_scanner()</code> append rows to a <code>zusql_result</code>; <code>zusql_pg_error()</code> sorts libpg_query’s errors into <code>_ENOMEM</code> and <code>_EPARSE</code>.</li>
 <li>
 <code>src/zusql_pins.h</code>: tag, commit and upb version, written by <code>tools/vendor/libpg_query.sh</code>.</li>
 <li>
@@ -80,7 +85,11 @@
 <li>
 <code>R/info.R</code>: <code><a href="reference/zusql_info.html">zusql_info()</a></code> and <code><a href="reference/sql_dialects.html">sql_dialects()</a></code>.</li>
 <li>
-<code>tests/c/</code>: <code>test_vendor.c</code>, the fixtures runner over the vendored code and the glue, built without R headers; the base for the later mutation and fuzz harnesses.</li>
+<code>R/dialect.R</code> (<code>check_dialect()</code>, D15), <code>R/limits.R</code> (<code><a href="reference/sql_limits.html">sql_limits()</a></code>, D32), <code>R/native.R</code> (<code>check_x()</code>, <code>zusql_native()</code>, the warning relay and the status to condition map), <code>R/tokens.R</code> (<code><a href="reference/sql_tokens.html">sql_tokens()</a></code>, <code><a href="reference/sql_parameters.html">sql_parameters()</a></code>), <code>R/statements.R</code> (<code><a href="reference/sql_statements.html">sql_statements()</a></code>, <code><a href="reference/sql_statements.html">sql_valid()</a></code>, <code><a href="reference/sql_statements.html">sql_split()</a></code>).</li>
+<li>
+<code>tests/c/</code>: <code>test_vendor.c</code>, the fixtures runner over the vendored code and the glue, and <code>test_glue.c</code>, the shared layer and PostgreSQL glue against independent oracles (Mull’s target), both built without R headers and sharing <code>harness.h</code>; the base for the later fuzz harnesses.</li>
+<li>
+<code>tests/testthat/fixtures/lean-linq/</code>: lean-linq’s goldens at D31’s pin, written by <code>tools/vendor/lean-linq-fixtures.R</code> with <code>SOURCE</code> and <code>LICENSE</code>; <code>postgres-wire.tsv</code> is the PostgreSQL golden after lean-linq’s own <code>:name</code> to <code>$k</code> rewrite.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="invariants-that-are-easy-to-break">Invariants that are easy to break<a class="anchor" aria-label="anchor" href="#invariants-that-are-easy-to-break"></a></h2>
@@ -98,7 +107,7 @@
 </ul></div>
 <div class="section level2">
 <h2 id="testing">Testing<a class="anchor" aria-label="anchor" href="#testing"></a></h2>
-<p><code>Rscript tools/ci-run-tests.R</code> runs the suite as CI does: installed package, tests shuffled, the seed printed (<code>ZUSQL_TEST_SEED</code> replays an order). Reproduce that before claiming green. Top-level objects shared by tests go in <code>tests/testthat/helper-*.R</code>, not in a test file, which shuffling reorders. Errors are raised only through <code>zusql_abort()</code> (<code>R/conditions.R</code>), whose classes <code>tests/testthat/test-conditions.R</code> compares with design section 5. The oracle for each dialect is in design section 10; <code>ZUSQL_SLOW_TESTS</code> and <code>ZUSQL_SKIP_HEAVY</code> are the planned switches.</p>
+<p><code>Rscript tools/ci-run-tests.R</code> runs the suite as CI does: installed package, tests shuffled, the seed printed (<code>ZUSQL_TEST_SEED</code> replays an order). Reproduce that before claiming green. Top-level objects shared by tests go in <code>tests/testthat/helper-*.R</code>, not in a test file, which shuffling reorders. Errors are raised only through <code>zusql_abort()</code> (<code>R/conditions.R</code>), whose classes <code>tests/testthat/test-conditions.R</code> compares with design section 5. The oracle for each dialect is in design section 10. <code>ZUSQL_SKIP_HEAVY=true</code> skips the heavy tests (so far the 64 MiB default <code>max_bytes</code> straddle in <code>test-limits.R</code>); <code>ZUSQL_SLOW_TESTS</code> is planned for the regression corpus (Stage 3).</p>
 </div>
 <div class="section level2">
 <h2 id="continuous-integration">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration"></a></h2>
@@ -111,7 +120,12 @@
 <code>vendor.yaml</code>: <code>vendor.yml</code> with <code>verify: tools/vendor/verify</code> and <code>must-update: src/vendor/PROVENANCE</code> (the PROVENANCE layout, not the <code>README</code> manifest); pull requests and weekly.</li>
 <li>
 <code>vendor-upstream.yaml</code>: <code>vendor-upstream.yml</code>, the weekly pin watch (D20), comparing libpg_query’s releases with PROVENANCE’s <code>Tag</code>.</li>
-</ul><p>Every PR-startable job carries the <code>ci.md</code> label guard. No package-specific workflows. <code>.agents/assurance.md</code> lists the checks still to wire (alloc-failure, mutation, fuzz). Which stages run <code>full</code> is recorded in <code>.agents/roadmap.md</code>.</p>
+</ul><p>From Stage 2, also at <code>@v1</code>:</p>
+<ul><li>
+<code>alloc-failure.yaml</code>: <code>alloc-failure.yml</code> over <code>tools/alloc-exercise.R</code>, counting runs that end in “zusql: out of memory.”; weekly, Sunday 04:23 UTC, on dispatch, and on pull requests under <code>full-ci</code> only.</li>
+<li>
+<code>mutation.yaml</code>: <code>mutation.yml</code>, Mull over <code>src/zusql_common.c</code> and <code>src/zusql_pg.c</code> against <code>tests/c/test_glue.c</code> (<code>make -C tests/c mutation</code>); weekly, Sunday 05:41 UTC, on dispatch, and on pull requests that change <code>tests/c</code>’s build or the workflow. Reported, never gated.</li>
+</ul><p>Every PR-startable job carries the <code>ci.md</code> label guard. No package-specific workflows. <code>.agents/assurance.md</code> lists the checks still to wire (fuzz). Which stages run <code>full</code> is recorded in <code>.agents/roadmap.md</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="vendored-native-code">Vendored native code<a class="anchor" aria-label="anchor" href="#vendored-native-code"></a></h2>

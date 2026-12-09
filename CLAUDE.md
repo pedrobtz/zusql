@@ -28,7 +28,7 @@ one dialect’s grammar with another’s.
 
 [`.agents/design.md`](https://pedrobtz.github.io/zusql/.agents/design.md)
 is the specification, adopted from RFC 0066, and it outranks this file.
-Its section 12 decisions (D1 to D30) are cited by number throughout.
+Its section 12 decisions (D1 to D32) are cited by number throughout.
 
 ## Current state
 
@@ -37,7 +37,16 @@ libpg_query 18.1.0 and exported
 [`zusql_info()`](https://pedrobtz.github.io/zusql/reference/zusql_info.md)
 and
 [`sql_dialects()`](https://pedrobtz.github.io/zusql/reference/sql_dialects.md)
-(PostgreSQL only); nothing parses SQL from R yet. The roadmap in
+(PostgreSQL only). Stage 2 (#4) added the shared layer and, for
+PostgreSQL,
+[`sql_tokens()`](https://pedrobtz.github.io/zusql/reference/sql_tokens.md),
+[`sql_parameters()`](https://pedrobtz.github.io/zusql/reference/sql_parameters.md),
+[`sql_statements()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md),
+[`sql_valid()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md),
+[`sql_split()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md)
+and
+[`sql_limits()`](https://pedrobtz.github.io/zusql/reference/sql_limits.md);
+no parse tree reaches R yet (`sql_parse()` is Stage 3). The roadmap in
 `.agents/roadmap.md` takes it to v0.1.0.
 
 ## Versions and dependents
@@ -55,8 +64,11 @@ Rscript tools/ci-run-tests.R                 # the suite as CI runs it (installe
 tools/vendor/verify                          # src/vendor = pins + exactly the listed patches
 tools/vendor/libpg_query.sh vendor 18.1.0    # (re-)vendor libpg_query at a tag
 tools/vendor/libpg_query-fixtures.sh         # re-extract upstream's test cases
-make -C tests/c check                        # libpg_query's fixtures, no R involved
+make -C tests/c check                        # libpg_query's fixtures and test_glue, no R
 make -C tests/c check CC=clang CFLAGS='-O1 -g -fsanitize=address,undefined'
+make -C tests/c mutation CC="$MULL_CC" CFLAGS=-g   # test_glue for Mull (mutation.yaml)
+Rscript tools/vendor/lean-linq-fixtures.R    # re-fetch lean-linq's goldens at D31's pin
+R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R  # alloc-failure.yaml's workload (installed)
 ```
 
 `tests/testthat/test-vendor.R` builds `tests/c` itself with R’s compiler
@@ -76,10 +88,33 @@ with the ANTLR runtime for Spark.
   `src/zusql-win.def` on Windows). `R_unload_zusql` is static and
   registered as a `.C` routine, because R finds it through `R_dlsym()`
   and dynamic lookup is off; it calls `pg_query_exit()`.
+  `C_zusql_run(x, what, max_bytes)` runs one of
+  [`sql_tokens()`](https://pedrobtz.github.io/zusql/reference/sql_tokens.md),
+  [`sql_statements()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md),
+  [`sql_valid()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md)
+  and
+  [`sql_split()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md)
+  over a character vector: it holds the `zusql_result` in an external
+  pointer with a finalizer while it builds the R vectors, and returns
+  rows, warnings and the error that stopped it, which `R/native.R`
+  raises.
+- `src/zusql_common.c`, `src/zusql_common.h`: the shared layer, free of
+  R (D9; design section 4, “As built from Stage 2”). `zusql_result`
+  holds token and statement rows, warnings and the error (status
+  `ZUSQL_OK`, `_ENOMEM`, `_EENCODING`, `_ELIMIT`, `_EPARSE`); a failed
+  input leaves no rows (D7). `zusql_utf8_valid_prefix()` (RFC 3629),
+  `zusql_cursor_*` (byte to 1-based character offsets, D6) and
+  `zusql_check_input()` (`max_bytes`, then UTF-8) are what every
+  dialect’s glue uses.
 - `src/zusql_pg.c`, `src/zusql_pg.h`: the PostgreSQL glue, free of R
   (D9), so `tests/c` links it without R. `zusql_pg_parts()` gives
   [`zusql_info()`](https://pedrobtz.github.io/zusql/reference/zusql_info.md)’s
   rows from the compiled headers and `src/zusql_pins.h`.
+  `zusql_pg_tokens()`, `zusql_pg_statements()` (`pg_query_raw_parse()`,
+  kind from libpg_query’s node names, `is_query`) and
+  `zusql_pg_split_scanner()` append rows to a `zusql_result`;
+  `zusql_pg_error()` sorts libpg_query’s errors into `_ENOMEM` and
+  `_EPARSE`.
 - `src/zusql_pins.h`: tag, commit and upb version, written by
   `tools/vendor/libpg_query.sh`.
 - `src/Makevars`: the vendored object list between markers (written by
@@ -94,9 +129,25 @@ with the ANTLR runtime for Spark.
   [`zusql_info()`](https://pedrobtz.github.io/zusql/reference/zusql_info.md)
   and
   [`sql_dialects()`](https://pedrobtz.github.io/zusql/reference/sql_dialects.md).
+- `R/dialect.R` (`check_dialect()`, D15), `R/limits.R`
+  ([`sql_limits()`](https://pedrobtz.github.io/zusql/reference/sql_limits.md),
+  D32), `R/native.R` (`check_x()`, `zusql_native()`, the warning relay
+  and the status to condition map), `R/tokens.R`
+  ([`sql_tokens()`](https://pedrobtz.github.io/zusql/reference/sql_tokens.md),
+  [`sql_parameters()`](https://pedrobtz.github.io/zusql/reference/sql_parameters.md)),
+  `R/statements.R`
+  ([`sql_statements()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md),
+  [`sql_valid()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md),
+  [`sql_split()`](https://pedrobtz.github.io/zusql/reference/sql_statements.md)).
 - `tests/c/`: `test_vendor.c`, the fixtures runner over the vendored
-  code and the glue, built without R headers; the base for the later
-  mutation and fuzz harnesses.
+  code and the glue, and `test_glue.c`, the shared layer and PostgreSQL
+  glue against independent oracles (Mull’s target), both built without R
+  headers and sharing `harness.h`; the base for the later fuzz
+  harnesses.
+- `tests/testthat/fixtures/lean-linq/`: lean-linq’s goldens at D31’s
+  pin, written by `tools/vendor/lean-linq-fixtures.R` with `SOURCE` and
+  `LICENSE`; `postgres-wire.tsv` is the PostgreSQL golden after
+  lean-linq’s own `:name` to `$k` rewrite.
 
 ## Invariants that are easy to break
 
@@ -135,8 +186,9 @@ by tests go in `tests/testthat/helper-*.R`, not in a test file, which
 shuffling reorders. Errors are raised only through `zusql_abort()`
 (`R/conditions.R`), whose classes `tests/testthat/test-conditions.R`
 compares with design section 5. The oracle for each dialect is in design
-section 10; `ZUSQL_SLOW_TESTS` and `ZUSQL_SKIP_HEAVY` are the planned
-switches.
+section 10. `ZUSQL_SKIP_HEAVY=true` skips the heavy tests (so far the 64
+MiB default `max_bytes` straddle in `test-limits.R`); `ZUSQL_SLOW_TESTS`
+is planned for the regression corpus (Stage 3).
 
 ## Continuous integration
 
@@ -158,10 +210,22 @@ also at `@v1`:
 - `vendor-upstream.yaml`: `vendor-upstream.yml`, the weekly pin watch
   (D20), comparing libpg_query’s releases with PROVENANCE’s `Tag`.
 
+From Stage 2, also at `@v1`:
+
+- `alloc-failure.yaml`: `alloc-failure.yml` over
+  `tools/alloc-exercise.R`, counting runs that end in “zusql: out of
+  memory.”; weekly, Sunday 04:23 UTC, on dispatch, and on pull requests
+  under `full-ci` only.
+- `mutation.yaml`: `mutation.yml`, Mull over `src/zusql_common.c` and
+  `src/zusql_pg.c` against `tests/c/test_glue.c`
+  (`make -C tests/c mutation`); weekly, Sunday 05:41 UTC, on dispatch,
+  and on pull requests that change `tests/c`’s build or the workflow.
+  Reported, never gated.
+
 Every PR-startable job carries the `ci.md` label guard. No
 package-specific workflows. `.agents/assurance.md` lists the checks
-still to wire (alloc-failure, mutation, fuzz). Which stages run `full`
-is recorded in `.agents/roadmap.md`.
+still to wire (fuzz). Which stages run `full` is recorded in
+`.agents/roadmap.md`.
 
 ## Vendored native code
 

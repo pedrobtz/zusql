@@ -95,10 +95,10 @@ grammar, with no fallback: a statement it rejects is a
 <code>zusql_parse_error</code> that carries the dialect and
 position.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">sql_valid</span><span class="op">(</span><span class="va">sql</span>, <span class="st">"duckdb"</span><span class="op">)</span></span>
-<span><span class="fu">sql_tokens</span><span class="op">(</span><span class="va">sql</span>, <span class="st">"spark"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/sql_statements.html">sql_valid</a></span><span class="op">(</span><span class="va">sql</span>, <span class="st">"duckdb"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/sql_tokens.html">sql_tokens</a></span><span class="op">(</span><span class="va">sql</span>, <span class="st">"spark"</span><span class="op">)</span></span>
 <span><span class="va">broken</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"GROUP BY"</span>, <span class="st">"GROUP"</span>, <span class="va">sql</span><span class="op">)</span></span>
-<span><span class="fu">sql_valid</span><span class="op">(</span><span class="va">broken</span>, <span class="st">"sqlite"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/sql_statements.html">sql_valid</a></span><span class="op">(</span><span class="va">broken</span>, <span class="st">"sqlite"</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu">sql_parse</span><span class="op">(</span><span class="va">broken</span>, <span class="st">"postgres"</span><span class="op">)</span>, zusql_parse_error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span><span class="op">$</span><span class="va">position</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">

@@ -48,3 +48,6 @@ Other contributors:
 
 - Yann Collet (xxHash, bundled in src/vendor/libpg_query/vendor/xxhash)
   \[copyright holder\]
+
+- Nick Palladinos (lean-linq's golden SQL, in
+  tests/testthat/fixtures/lean-linq) \[copyright holder\]

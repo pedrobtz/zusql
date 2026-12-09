@@ -25,6 +25,9 @@
 - **Yann Collet**. Copyright holder.  
   xxHash, bundled in src/vendor/libpg_query/vendor/xxhash
 
+- **Nick Palladinos**. Copyright holder.  
+  lean-linq's golden SQL, in tests/testthat/fixtures/lean-linq
+
 ## Citation
 
 Source:
