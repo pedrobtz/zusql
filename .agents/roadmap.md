@@ -19,7 +19,7 @@ release.
 | --- | --- | --- | --- | --- | --- |
 | 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zusql/issues/2) | [#21](https://github.com/pedrobtz/zusql/pull/21) | 2026-12-09 |
 | 1 | [Vendoring libpg_query and Windows](#stage-1--vendoring-libpg_query-and-windows) | full | [#3](https://github.com/pedrobtz/zusql/issues/3) | [#23](https://github.com/pedrobtz/zusql/pull/23) | 2026-12-09 |
-| 2 | [Shared layer and PostgreSQL tokens](#stage-2--shared-layer-and-postgresql-tokens) | quick | [#4](https://github.com/pedrobtz/zusql/issues/4) | | |
+| 2 | [Shared layer and PostgreSQL tokens](#stage-2--shared-layer-and-postgresql-tokens) | quick | [#4](https://github.com/pedrobtz/zusql/issues/4) | [#25](https://github.com/pedrobtz/zusql/pull/25) | 2026-12-09 |
 | 3 | [PostgreSQL parse and node table](#stage-3--postgresql-parse-and-node-table) | full | [#5](https://github.com/pedrobtz/zusql/issues/5) | | |
 | 4 | [PostgreSQL fingerprints, deparse and PL/pgSQL](#stage-4--postgresql-fingerprints-deparse-and-plpgsql) | full | [#6](https://github.com/pedrobtz/zusql/issues/6) | | |
 | 5 | [PostgreSQL relations and columns](#stage-5--postgresql-relations-and-columns) | quick | [#7](https://github.com/pedrobtz/zusql/issues/7) | | |
