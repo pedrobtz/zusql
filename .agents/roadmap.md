@@ -83,6 +83,12 @@ declares what the package must check.
 - `test-conditions.R` exists, compares against §5's classes, and was
   seen to fail before the constructor existed.
 
+**Tuning, 2026-12-09.** The first quick run took 6 min 9 s on `clang23`,
+5 min 11 s of it installing the Suggests from source on R-devel. The
+`R-CMD-check` caller now sets `pre-install: Rscript tools/ci-binaries.R`,
+which installs the Suggests as R-universe binaries, as the r-actions README
+describes. `quick-containers` is unchanged.
+
 **Design.** [§3](design.md#3-position-in-the-zu-family) (family rules),
 [§5](design.md#5-public-r-api-proposed) (conditions).
 

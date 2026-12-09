@@ -37,6 +37,9 @@ jobs:
       # schedule, on a manual dispatch, and on a pull request labelled
       # `full-ci`.
       profile: auto
+      # Binaries for the R-devel Linux legs: without them the Suggests build
+      # from source (5 of the 6 minutes on clang23, Stage 0).
+      pre-install: Rscript tools/ci-binaries.R
       # The shared default plus Windows R-devel, which nothing else checks
       # (the containers cover R-devel on Linux only).
       runners: >-
