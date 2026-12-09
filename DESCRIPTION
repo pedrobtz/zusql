@@ -1,8 +1,23 @@
 Package: zusql
 Title: Parse SQL in Four Dialects as Data
 Version: 0.0.0.9000
-Authors@R: 
-    person("Pedro", "Baltazar", , "pedrobtz@gmail.com", role = c("aut", "cre", "cph"))
+Authors@R: c(
+    person("Pedro", "Baltazar", , "pedrobtz@gmail.com",
+           role = c("aut", "cre", "cph")),
+    person("Lukas", "Fittl", role = "cph",
+           comment = "libpg_query, bundled in src/vendor/libpg_query"),
+    person("Duboce Labs, Inc. (pganalyze)", role = "cph",
+           comment = "libpg_query, bundled in src/vendor/libpg_query"),
+    person("PostgreSQL Global Development Group", role = "cph",
+           comment = "PostgreSQL sources in src/vendor/libpg_query/src/postgres"),
+    person("The Regents of the University of California", role = "cph",
+           comment = "PostgreSQL sources in src/vendor/libpg_query/src/postgres"),
+    person("Google LLC", role = "cph",
+           comment = "upb and utf8_range, bundled in src/vendor/libpg_query/vendor/upb"),
+    person("Yibo", "Cai", role = "cph",
+           comment = "utf8_range, bundled in src/vendor/libpg_query/vendor/upb"),
+    person("Yann", "Collet", role = "cph",
+           comment = "xxHash, bundled in src/vendor/libpg_query/vendor/xxhash"))
 Description: Parses SQL with the grammar each engine uses itself, for
     'PostgreSQL', 'SQLite', 'Spark SQL' and 'DuckDB', and returns the result
     to R as data: statements, validity, tokens, parameters, a flat table of
@@ -11,6 +26,7 @@ Description: Parses SQL with the grammar each engine uses itself, for
     names its dialect, and a statement that the dialect's grammar rejects is
     reported as an error rather than approximated with another grammar.
 License: MIT + file LICENSE
+Copyright: See inst/COPYRIGHTS and src/vendor/PROVENANCE.
 URL: https://github.com/pedrobtz/zusql, https://pedrobtz.github.io/zusql/
 BugReports: https://github.com/pedrobtz/zusql/issues
 Depends: R (>= 4.1)

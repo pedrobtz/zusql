@@ -1,0 +1,219 @@
+zusql patch 3 of libpg_query 18.1.0: no warnings R CMD check calls significant
+
+R CMD check reports a #pragma GCC diagnostic ignored as a WARNING, and
+gives a WARNING for each compiler warning it counts as significant under
+the flags CRAN uses (gcc and clang, -Wall -pedantic). This drops upb's
+diagnostic pragmas in generated_code_support.h and makes its field copies
+noinline under gcc, so gcc does not report the -Warray-bounds the pragmas
+hid; adds __extension__ to the 128-bit integer typedefs; makes
+libpg_query's disabled StaticAssertDecl() an always-true static assertion
+instead of a stray ';'; removes an extra ';' after a upb function and
+four lone ';' in pl_handler.c; drops the glibc-only %m from two error
+messages; casts the %p arguments of three memory-context errors to
+void *; and gives pg_query_enter_memory_context() the prototype (void),
+which C17 compilers with -Wstrict-prototypes ask for. No code path
+changes. Unused functions and variables are left alone: R CMD check,
+--as-cran included, ignores those warnings (design section 4.6).
+
+Local to zusql.
+---
+--- a/src/pg_query.c
++++ b/src/pg_query.c
+@@ -98,7 +98,7 @@
+ 	pg_query_free_top_memory_context(TopMemoryContext);
+ }
+ 
+-MemoryContext pg_query_enter_memory_context()
++MemoryContext pg_query_enter_memory_context(void)
+ {
+ 	MemoryContext ctx = NULL;
+ 
+--- a/src/pg_query_internal.h
++++ b/src/pg_query_internal.h
+@@ -40,7 +40,7 @@
+ 
+ void		pg_query_free_error(PgQueryError * error);
+ 
+-MemoryContext pg_query_enter_memory_context();
++MemoryContext pg_query_enter_memory_context(void);
+ void		pg_query_exit_memory_context(MemoryContext ctx);
+ 
+ #endif
+--- a/src/postgres/include/c.h
++++ b/src/postgres/include/c.h
+@@ -549,13 +549,13 @@
+ #if defined(pg_attribute_aligned) || ALIGNOF_PG_INT128_TYPE <= MAXIMUM_ALIGNOF
+ #define HAVE_INT128 1
+ 
+-typedef PG_INT128_TYPE int128
++__extension__ typedef PG_INT128_TYPE int128
+ #if defined(pg_attribute_aligned)
+ 			pg_attribute_aligned(MAXIMUM_ALIGNOF)
+ #endif
+ 		   ;
+ 
+-typedef unsigned PG_INT128_TYPE uint128
++__extension__ typedef unsigned PG_INT128_TYPE uint128
+ #if defined(pg_attribute_aligned)
+ 			pg_attribute_aligned(MAXIMUM_ALIGNOF)
+ #endif
+@@ -1363,4 +1363,4 @@
+ 
+ #endif							/* C_H */
+ #undef StaticAssertDecl
+-#define StaticAssertDecl(condition, errmessage)
++#define StaticAssertDecl(condition, errmessage) _Static_assert(1, "")
+--- a/src/postgres/src_backend_parser_scan.c
++++ b/src/postgres/src_backend_parser_scan.c
+@@ -11258,7 +11258,7 @@
+ 	yyscan_t	scanner;
+ 
+ 	if (yylex_init(&scanner) != 0)
+-		elog(ERROR, "yylex_init() failed: %m");
++		elog(ERROR, "yylex_init() failed");
+ 
+ 	core_yyset_extra(yyext, scanner);
+ 
+--- a/src/postgres/src_backend_utils_mmgr_aset.c
++++ b/src/postgres/src_backend_utils_mmgr_aset.c
+@@ -1100,7 +1100,7 @@
+ 		 * should reference an aset and the freeptr should match the endptr.
+ 		 */
+ 		if (!AllocBlockIsValid(block) || block->freeptr != block->endptr)
+-			elog(ERROR, "could not find block containing chunk %p", chunk);
++			elog(ERROR, "could not find block containing chunk %p", (void *) chunk);
+ 
+ 		set = block->aset;
+ 
+@@ -1237,7 +1237,7 @@
+ 		 * should reference an aset and the freeptr should match the endptr.
+ 		 */
+ 		if (!AllocBlockIsValid(block) || block->freeptr != block->endptr)
+-			elog(ERROR, "could not find block containing chunk %p", chunk);
++			elog(ERROR, "could not find block containing chunk %p", (void *) chunk);
+ 
+ 		set = block->aset;
+ 
+--- a/src/postgres/src_backend_utils_mmgr_generation.c
++++ b/src/postgres/src_backend_utils_mmgr_generation.c
+@@ -618,7 +618,7 @@
+ 		 * should reference a generation context.
+ 		 */
+ 		if (!GenerationBlockIsValid(block))
+-			elog(ERROR, "could not find block containing chunk %p", chunk);
++			elog(ERROR, "could not find block containing chunk %p", (void *) chunk);
+ 
+ #if (defined(MEMORY_CONTEXT_CHECKING) && defined(USE_ASSERT_CHECKING)) \
+ 	|| defined(CLOBBER_FREED_MEMORY)
+@@ -732,7 +732,7 @@
+ 		 * should reference a generation context.
+ 		 */
+ 		if (!GenerationBlockIsValid(block))
+-			elog(ERROR, "could not find block containing chunk %p", chunk);
++			elog(ERROR, "could not find block containing chunk %p", (void *) chunk);
+ 
+ 		oldsize = block->endptr - (char *) pointer;
+ 	}
+--- a/src/postgres/src_backend_utils_mmgr_slab.c
++++ b/src/postgres/src_backend_utils_mmgr_slab.c
+@@ -777,7 +777,7 @@
+ 	 * first place.)
+ 	 */
+ 	if (!SlabBlockIsValid(block))
+-		elog(ERROR, "could not find block containing chunk %p", chunk);
++		elog(ERROR, "could not find block containing chunk %p", (void *) chunk);
+ 	slab = block->slab;
+ 
+ 	/* can't do actual realloc with slab, but let's try to be gentle */
+--- a/src/postgres/src_common_psprintf.c
++++ b/src/postgres/src_common_psprintf.c
+@@ -117,7 +117,7 @@
+ 	if (unlikely(nprinted < 0))
+ 	{
+ #ifndef FRONTEND
+-		elog(ERROR, "vsnprintf failed: %m with format string \"%s\"", fmt);
++		elog(ERROR, "vsnprintf failed with format string \"%s\"", fmt);
+ #else
+ 		fprintf(stderr, "vsnprintf failed: %m with format string \"%s\"\n",
+ 				fmt);
+--- a/src/postgres/src_pl_plpgsql_src_pl_handler.c
++++ b/src/postgres/src_pl_plpgsql_src_pl_handler.c
+@@ -42,7 +42,6 @@
+ static void plpgsql_extra_warnings_assign_hook(const char *newvalue, void *extra);
+ static void plpgsql_extra_errors_assign_hook(const char *newvalue, void *extra);
+ 
+-;
+ 
+ /* Custom GUC variable */
+ 
+@@ -87,7 +86,6 @@
+  * call this function for execution of PL/pgSQL procedures.
+  * ----------
+  */
+-;
+ 
+ 
+ 
+@@ -97,7 +95,6 @@
+  * Called by PostgreSQL to execute an anonymous code block
+  * ----------
+  */
+-;
+ 
+ 
+ 
+@@ -108,6 +105,5 @@
+  * CREATE FUNCTION time.
+  * ----------
+  */
+-;
+ 
+ 
+--- a/vendor/upb/upb/generated_code_support.h
++++ b/vendor/upb/upb/generated_code_support.h
+@@ -149,8 +149,11 @@
+ #endif
+ 
+ // UPB_INLINE_IF_NOT_GCC: because gcc can be very noisy at times.
++// zusql: also noinline, so gcc does not inline these field copies into
++// callers and then report false -Warray-bounds warnings, which upstream
++// silenced with #pragma GCC diagnostic (as zuproto does for upb).
+ #if defined(__GNUC__) && !defined(__clang__)
+-#define UPB_INLINE_IF_NOT_GCC static
++#define UPB_INLINE_IF_NOT_GCC static __attribute__((noinline))
+ #else
+ #define UPB_INLINE_IF_NOT_GCC UPB_INLINE
+ #endif
+@@ -4417,13 +4420,7 @@
+ //
+ // Unfortunately this also indicates that GCC is not optimizing away the
+ // switch() in cases where it should be, compromising the performance.
+-#pragma GCC diagnostic push
+-#pragma GCC diagnostic ignored "-Warray-bounds"
+-#pragma GCC diagnostic ignored "-Wstringop-overflow"
+-#if __GNUC__ >= 11
+-#pragma GCC diagnostic ignored "-Wstringop-overread"
+ #endif
+-#endif
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -5441,9 +5438,6 @@
+ } /* extern "C" */
+ #endif
+ 
+-#if defined(__GNUC__) && !defined(__clang__)
+-#pragma GCC diagnostic pop
+-#endif
+ 
+ 
+ #endif  // UPB_MESSAGE_INTERNAL_ACCESSORS_H_
+@@ -8192,7 +8186,7 @@
+   d->trace_ptr[1] = '\0';
+   d->trace_ptr++;
+ #endif
+-};
++}
+ 
+ UPB_INLINE
+ bool _upb_Decoder_VerifyUtf8Inline(const char* ptr, int len) {

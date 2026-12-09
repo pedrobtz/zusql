@@ -1,0 +1,251 @@
+zusql patch 2 of libpg_query 18.1.0: no process exits, no console writes
+
+PostgreSQL ends the process on FATAL (proc_exit(), exit()) and PANIC
+(abort()), prints memory statistics and assertion failures to stderr, and
+links stdout through pg_printf() and the flex scanner's defaults. Inside R
+any of these ends the session or writes past R's console, and CRAN's
+compiled-code check reports abort, exit, stderr and stdout. Here FATAL and
+PANIC take the siglongjmp that ERROR takes, so the caller gets an error;
+the writes are dropped; xxHash's allocation failures in the fingerprint
+and flex's fatal errors become ERRORs. Two states that cannot be reached
+from zusql, an error with no handler at all and upb's unreachable-statement
+check (compiled only without NDEBUG), trap instead of printing and
+aborting (design section 4.6).
+
+Local to zusql.
+---
+--- a/src/pg_query_fingerprint.c
++++ b/src/pg_query_fingerprint.c
+@@ -233,8 +233,9 @@
+ _fingerprintInitContext(FingerprintContext *ctx, FingerprintContext *parent, int fingerprint_options, bool write_tokens)
+ {
+ 	ctx->xxh_state = XXH3_createState();
+-	if (ctx->xxh_state == NULL) abort();
+-	if (XXH3_64bits_reset_withSeed(ctx->xxh_state, PG_QUERY_FINGERPRINT_VERSION) == XXH_ERROR) abort();
++	/* zusql: an ERROR, not abort() */
++	if (ctx->xxh_state == NULL) elog(ERROR, "out of memory");
++	if (XXH3_64bits_reset_withSeed(ctx->xxh_state, PG_QUERY_FINGERPRINT_VERSION) == XXH_ERROR) elog(ERROR, "could not reset fingerprint state");
+ 
+ 	if (parent != NULL)
+ 	{
+--- a/src/postgres/src_backend_parser_scan.c
++++ b/src/postgres/src_backend_parser_scan.c
+@@ -9199,11 +9199,7 @@
+ 		if ( ! yyg->yy_start )
+ 			yyg->yy_start = 1;	/* first start state */
+ 
+-		if ( ! yyin )
+-			yyin = stdin;
+-
+-		if ( ! yyout )
+-			yyout = stdout;
++		/* zusql: no stdin or stdout; the scanner reads from its buffer */
+ 
+ 		if ( ! YY_CURRENT_BUFFER ) {
+ 			yyensure_buffer_stack (yyscanner);
+@@ -10905,8 +10901,8 @@
+ {
+ 	struct yyguts_t * yyg = (struct yyguts_t*)yyscanner;
+ 	(void)yyg;
+-	fprintf( stderr, "%s\n", msg );
+-	exit( YY_EXIT_FAILURE );
++	/* zusql: an ERROR, not exit() */
++	ereport(ERROR, (errmsg_internal("%s", msg)));
+ }
+ 
+ /* Redefine yyless() so it works in section 3 code. */
+--- a/src/postgres/src_backend_storage_ipc_ipc.c
++++ b/src/postgres/src_backend_storage_ipc_ipc.c
+@@ -113,7 +113,10 @@
+ void
+ proc_exit(int code)
+ {
+-printf("Terminating process due to FATAL error\n"); exit(1);}
++	/* zusql: no printf() and no exit(); FATAL goes to the handler */
++	(void) code;
++	pg_re_throw();
++}
+ 
+ /*
+  * Code shared between proc_exit and the atexit handler.  Note that in
+--- a/src/postgres/src_backend_utils_error_assert.c
++++ b/src/postgres/src_backend_utils_error_assert.c
+@@ -46,8 +46,7 @@
+ 		write_stderr("TRAP: failed Assert(\"%s\"), File: \"%s\", Line: %d, PID: %d\n",
+ 					 conditionName, fileName, lineNumber, (int) getpid());
+ 
+-	/* Usually this shouldn't be needed, but make sure the msg went out */
+-	fflush(stderr);
++	/* zusql: write_stderr() writes nothing, so nothing to flush */
+ 
+ 	/* If we have support for it, dump a simple backtrace */
+ #ifdef HAVE_BACKTRACE_SYMBOLS
+@@ -69,5 +68,9 @@
+ 	sleep(1000000);
+ #endif
+ 
+-	abort();
++	/*
++	 * zusql: not abort(). Asserts are not compiled, so this is reached only
++	 * by an error with no handler, which zusql's calls rule out.
++	 */
++	__builtin_trap();
+ }
+--- a/src/postgres/src_backend_utils_error_elog.c
++++ b/src/postgres/src_backend_utils_error_elog.c
+@@ -440,8 +440,10 @@
+ 	if (ErrorContext == NULL)
+ 	{
+ 		/* Oops, hard crash time; very little we can do safely here */
+-		write_stderr("error occurred before error message processing is available\n");
+-		exit(2);
++		/* zusql: no write and no exit(); to a handler if there is one */
++		if (PG_exception_stack != NULL)
++			siglongjmp(*PG_exception_stack, 1);
++		ExceptionalCondition("ErrorContext != NULL", __FILE__, __LINE__);
+ 	}
+ 
+ 	/*
+@@ -543,8 +545,9 @@
+ 	/*
+ 	 * If ERROR (not more nor less) we pass it off to the current handler.
+ 	 * Printing it and popping the stack is the responsibility of the handler.
++	 * zusql: FATAL and PANIC too, so that they do not end the R session.
+ 	 */
+-	if (elevel == ERROR)
++	if (elevel >= ERROR)
+ 	{
+ 		/*
+ 		 * We do some minimal cleanup before longjmp'ing so that handlers can
+@@ -628,7 +631,7 @@
+ 		 * children...
+ 		 */
+ 		fflush(NULL);
+-		abort();
++		pg_re_throw();			/* zusql: not abort(); unreachable now */
+ 	}
+ 
+ 	/*
+@@ -1694,7 +1697,7 @@
+ 		 */
+ 		error_context_stack = NULL;
+ 
+-		errfinish(edata->filename, edata->lineno, edata->funcname);
++		/* zusql: not errfinish(), which would exit; no handler, so trap */
+ 	}
+ 
+ 	/* Doesn't return ... */
+@@ -1970,11 +1973,7 @@
+ void
+ write_stderr(const char *fmt,...)
+ {
+-	va_list	ap;
+-	va_start(ap, fmt);
+-	vfprintf(stderr, fmt, ap);
+-	fflush(stderr);
+-	va_end(ap);
++	(void) fmt;					/* zusql: nothing written to stderr */
+ }
+ 
+ 
+--- a/src/postgres/src_backend_utils_mmgr_mcxt.c
++++ b/src/postgres/src_backend_utils_mmgr_mcxt.c
+@@ -820,13 +820,8 @@
+ 	MemoryContextStatsInternal(context, 1, max_level, max_children,
+ 							   &grand_totals, print_to_stderr);
+ 
+-	if (print_to_stderr)
+-		fprintf(stderr,
+-				"Grand total: %zu bytes in %zu blocks; %zu free (%zu chunks); %zu used\n",
+-				grand_totals.totalspace, grand_totals.nblocks,
+-				grand_totals.freespace, grand_totals.freechunks,
+-				grand_totals.totalspace - grand_totals.freespace);
+-	else
++	/* zusql: nothing written to stderr */
++	if (!print_to_stderr)
+ 	{
+ 		/*
+ 		 * Use LOG_SERVER_ONLY to prevent the memory contexts from being sent
+@@ -909,20 +904,8 @@
+ 			child = MemoryContextTraverseNext(child, context);
+ 		}
+ 
+-		if (print_to_stderr)
+-		{
+-			for (int i = 0; i < level; i++)
+-				fprintf(stderr, "  ");
+-			fprintf(stderr,
+-					"%d more child contexts containing %zu total in %zu blocks; %zu free (%zu chunks); %zu used\n",
+-					ichild,
+-					local_totals.totalspace,
+-					local_totals.nblocks,
+-					local_totals.freespace,
+-					local_totals.freechunks,
+-					local_totals.totalspace - local_totals.freespace);
+-		}
+-		else
++		/* zusql: nothing written to stderr */
++		if (!print_to_stderr)
+ 			ereport(LOG_SERVER_ONLY,
+ 					(errhidestmt(true),
+ 					 errhidecontext(true),
+@@ -1010,13 +993,8 @@
+ 			strcat(truncated_ident, "...");
+ 	}
+ 
+-	if (print_to_stderr)
+-	{
+-		for (i = 1; i < level; i++)
+-			fprintf(stderr, "  ");
+-		fprintf(stderr, "%s: %s%s\n", name, stats_string, truncated_ident);
+-	}
+-	else
++	/* zusql: nothing written to stderr */
++	if (!print_to_stderr)
+ 		ereport(LOG_SERVER_ONLY,
+ 				(errhidestmt(true),
+ 				 errhidecontext(true),
+--- a/src/postgres/src_pl_plpgsql_src_pl_funcs.c
++++ b/src/postgres/src_pl_plpgsql_src_pl_funcs.c
+@@ -1678,5 +1678,4 @@
+ 	printf("%3d:", func->action->lineno);
+ 	dump_block(func->action);
+ 	printf("\nEnd of execution tree of function %s\n\n", func->fn_signature);
+-	fflush(stdout);
+ }
+--- a/src/postgres/src_port_snprintf.c
++++ b/src/postgres/src_port_snprintf.c
+@@ -306,13 +306,9 @@
+ int
+ pg_printf(const char *fmt,...)
+ {
+-	int			len;
+-	va_list		args;
+-
+-	va_start(args, fmt);
+-	len = pg_vfprintf(stdout, fmt, args);
+-	va_end(args);
+-	return len;
++	/* zusql: nothing written to stdout */
++	(void) fmt;
++	return 0;
+ }
+ 
+ /*
+--- a/vendor/upb/upb.c
++++ b/vendor/upb/upb.c
+@@ -8157,9 +8157,11 @@
+ 
+ UPB_NORETURN void _upb_UnreachableFailure(const char* file, int line,
+                                           const char* function_name) {
+-  fprintf(stderr, "%s:%d: Reached unreachable statement in function `%s`.\n",
+-          file, line, function_name ? function_name : "(unknown)");
+-  abort();
++  /* zusql: called only without NDEBUG; no stderr and no abort() */
++  (void)file;
++  (void)line;
++  (void)function_name;
++  __builtin_trap();
+ }
+ 
+ 

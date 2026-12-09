@@ -1,0 +1,9 @@
+#!/bin/sh
+# Every vendored library checked against src/vendor/PROVENANCE: the tree is
+# upstream at the pin plus exactly the patches listed, and leaving the first
+# patch out must fail (the canary, which shows the check can fail). Run from
+# anywhere; vendor.yml runs it on pull requests (r-actions vendor.yml).
+set -eu
+cd "$(dirname "$0")/../.."
+tools/vendor/libpg_query.sh verify
+tools/vendor/libpg_query.sh verify --canary

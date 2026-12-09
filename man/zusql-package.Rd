@@ -25,5 +25,16 @@ Authors:
   \item Pedro Baltazar \email{pedrobtz@gmail.com} [copyright holder]
 }
 
+Other contributors:
+\itemize{
+  \item Lukas Fittl (libpg_query, bundled in src/vendor/libpg_query) [copyright holder]
+  \item Duboce Labs, Inc. (pganalyze) (libpg_query, bundled in src/vendor/libpg_query) [copyright holder]
+  \item PostgreSQL Global Development Group (PostgreSQL sources in src/vendor/libpg_query/src/postgres) [copyright holder]
+  \item The Regents of the University of California (PostgreSQL sources in src/vendor/libpg_query/src/postgres) [copyright holder]
+  \item Google LLC (upb and utf8_range, bundled in src/vendor/libpg_query/vendor/upb) [copyright holder]
+  \item Yibo Cai (utf8_range, bundled in src/vendor/libpg_query/vendor/upb) [copyright holder]
+  \item Yann Collet (xxHash, bundled in src/vendor/libpg_query/vendor/xxhash) [copyright holder]
+}
+
 }
 \keyword{internal}

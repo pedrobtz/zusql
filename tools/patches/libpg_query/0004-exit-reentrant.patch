@@ -1,0 +1,61 @@
+zusql patch 4 of libpg_query 18.1.0: pg_query_exit() safe to call, and to parse after
+
+zusql's R_unload_zusql calls pg_query_exit() when R unloads the shared
+object. Upstream's pg_query_exit() dereferences a NULL context when the
+thread never parsed; frees the top memory context after delete_context()
+has put it on aset.c's freelist, so the next pg_query_init() in the
+thread reuses freed memory; leaves pg_query_initialized set, so the next
+parse runs with no context at all; and leaves the freed context as the
+thread's pthread key value, to be freed again at thread exit. On macOS a
+shared object with thread-local variables stays mapped after dlclose(),
+so a reload after an unload parses in that state. Here pg_query_exit()
+returns when nothing was parsed, empties the freelist after
+delete_context() instead of calling free(), clears the flag and the key
+value, and the next parse initialises again (design section 4.6).
+
+Local to zusql; a candidate for upstream.
+---
+--- a/src/pg_query.c
++++ b/src/pg_query.c
+@@ -69,20 +69,23 @@
+ 
+ 	MemoryContextDeleteChildren(context);
+ 
+-	/* Clean up the aset.c freelist, to leave no unused context behind */
+-	AllocSetDeleteFreeList();
+-
+ 	context->methods->delete_context(context);
+ 
+ 	VALGRIND_DESTROY_MEMPOOL(context);
+ 
+-	/* Without this, Valgrind will complain */
+-	free(context);
++	/*
++	 * zusql: delete_context() keeps a default-sized context, as this one is,
++	 * on aset.c's freelist instead of freeing it. Emptying the freelist now
++	 * frees it; the free() that was here left it on the freelist, freed, for
++	 * the next pg_query_init() in this thread to reuse.
++	 */
++	AllocSetDeleteFreeList();
+ 
+ 	/* Reset pointers */
+ 	TopMemoryContext = NULL;
+ 	CurrentMemoryContext = NULL;
+ 	ErrorContext = NULL;
++	pg_query_initialized = 0;	/* zusql: the next parse initialises again */
+ }
+ 
+ #ifdef HAVE_PTHREAD
+@@ -95,6 +98,12 @@
+ 
+ void pg_query_exit(void)
+ {
++	if (TopMemoryContext == NULL)
++		return;					/* zusql: nothing parsed in this thread */
++#ifdef HAVE_PTHREAD
++	/* zusql: freed now, so not again when the thread exits */
++	pthread_setspecific(pg_query_thread_exit_key, NULL);
++#endif
+ 	pg_query_free_top_memory_context(TopMemoryContext);
+ }
+ 

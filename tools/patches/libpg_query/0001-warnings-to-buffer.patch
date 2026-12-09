@@ -1,0 +1,132 @@
+zusql patch 1 of libpg_query 18.1.0: WARNING text to a buffer, not stderr
+
+Upstream compiles its stderr redirection out (pg_query_internal.h defines
+DEBUG, so no pipe(), dup() or dup2() is built), and its
+send_message_to_server_log() does nothing, so an ereport(WARNING) such as
+"GLOBAL is deprecated in temporary table creation" is lost and
+stderr_buffer is always empty. This keeps the text of each such report in
+a per-thread buffer, which the raw parse, the scanner split and the scan
+return as stderr_buffer, as the pipe once did; zusql reissues it as a
+zusql_warning (design section 4.6). Nothing is written to the process's
+file descriptors. PL/pgSQL is left as upstream has it: there,
+pg_query_raw_parse_plpgsql() treats any stderr text as an error.
+
+Local to zusql.
+---
+--- a/src/pg_query_internal.h
++++ b/src/pg_query_internal.h
+@@ -8,6 +8,10 @@
+ #define STDERR_BUFFER_LEN 4096
+ #define DEBUG
+ 
++/* zusql: WARNING text kept by elog.c's send_message_to_server_log() */
++void pg_query_warnings_reset(void);
++void pg_query_warnings_take(char *buf, size_t size);
++
+ /*
+  * Maximum protobuf message nesting depth, used for both encoding
+  * (pg_query_nodes_to_protobuf) and decoding (pg_query_protobuf_to_nodes).
+--- a/src/pg_query_parse.c
++++ b/src/pg_query_parse.c
+@@ -40,6 +40,8 @@
+ 	close(stderr_pipe[1]);
+ #endif
+ 
++	pg_query_warnings_reset();
++
+ 	PG_TRY();
+ 	{
+ 		RawParseMode rawParseMode = RAW_PARSE_DEFAULT;
+@@ -80,6 +82,7 @@
+ 		// Save stderr for result
+ 		read(stderr_pipe[0], stderr_buffer, STDERR_BUFFER_LEN);
+ #endif
++		pg_query_warnings_take(stderr_buffer, sizeof(stderr_buffer));
+ 
+ 		result.stderr_buffer = strdup(stderr_buffer);
+ 	}
+--- a/src/pg_query_scan.c
++++ b/src/pg_query_scan.c
+@@ -121,6 +121,8 @@
+   close(stderr_pipe[1]);
+ #endif
+ 
++  pg_query_warnings_reset();
++
+   PG_TRY();
+   {
+     size_t packed_len;
+@@ -161,6 +163,7 @@
+     // Save stderr for result
+     read(stderr_pipe[0], stderr_buffer, STDERR_BUFFER_LEN);
+ #endif
++    pg_query_warnings_take(stderr_buffer, sizeof(stderr_buffer));
+ 
+     result.stderr_buffer = strdup(stderr_buffer);
+   }
+--- a/src/pg_query_split.c
++++ b/src/pg_query_split.c
+@@ -51,6 +51,8 @@
+   close(stderr_pipe[1]);
+ #endif
+ 
++  pg_query_warnings_reset();
++
+   PG_TRY();
+   {
+     // Really this is stupid, we only run twice so we can pre-allocate the output array correctly
+@@ -125,6 +127,7 @@
+     // Save stderr for result
+     read(stderr_pipe[0], stderr_buffer, STDERR_BUFFER_LEN);
+ #endif
++    pg_query_warnings_take(stderr_buffer, sizeof(stderr_buffer));
+ 
+     result.stderr_buffer = strdup(stderr_buffer);
+   }
+--- a/src/postgres/src_backend_utils_error_elog.c
++++ b/src/postgres/src_backend_utils_error_elog.c
+@@ -1853,12 +1853,43 @@
+ 
+ /*
+  * Write error report to server's log
++ *
++ * zusql: kept in a per-thread buffer instead, which the parse, split and
++ * scan functions return as stderr_buffer, so that a WARNING reaches the
++ * caller without anything written to the process's stderr.
+  */
++
++static __thread char pg_query_warnings[4096 + 1];
++static __thread size_t pg_query_warnings_len = 0;
++
++void
++pg_query_warnings_reset(void)
++{
++	pg_query_warnings_len = 0;
++	pg_query_warnings[0] = '\0';
++}
+ 
++void
++pg_query_warnings_take(char *buf, size_t size)
++{
++	strlcpy(buf, pg_query_warnings, size);
++	pg_query_warnings_reset();
++}
++
+ static void
+ send_message_to_server_log(ErrorData *edata)
+ {
+-	/* Do nothing */
++	const char *severity = edata->elevel >= WARNING ? "WARNING" :
++		edata->elevel == NOTICE ? "NOTICE" :
++		edata->elevel == INFO ? "INFO" :
++		edata->elevel >= LOG ? "LOG" : "DEBUG";
++	size_t		room = sizeof(pg_query_warnings) - pg_query_warnings_len;
++	int			n;
++
++	n = snprintf(pg_query_warnings + pg_query_warnings_len, room, "%s:  %s\n",
++				 severity, edata->message ? edata->message : "");
++	if (n > 0)
++		pg_query_warnings_len += (size_t) n < room ? (size_t) n : room - 1;
+ }
+ 
+ /*
