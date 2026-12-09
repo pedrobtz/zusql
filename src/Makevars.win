@@ -1,0 +1,15 @@
+# Windows: everything in Makevars, plus PostgreSQL's win32 port headers, as
+# upstream's Makefile adds them when OS is Windows_NT (design section 4.6).
+# pg_config.h is patched for MinGW's printf format checks only (patch 0005,
+# D18). PGDLLEXPORT is left alone: port/win32.h defines it itself, and
+# zusql-win.def, which R's linker step uses when present, exports
+# R_init_zusql alone. R on Windows uses GNU make, so the include is safe.
+include Makevars
+PKG_CPPFLAGS = $(LIBPG_QUERY_INCLUDES) \
+	-Ivendor/libpg_query/src/postgres/include/port/win32
+
+# Repeated from Makevars on purpose. R reads this file, not the included
+# one, for a line starting "OBJECTS =" (tools:::.shlib_internal); without it
+# R passes OBJECTS=<src/*.c objects> on make's command line, which overrides
+# the included definition and leaves libpg_query out of the link.
+OBJECTS = zusql.o zusql_pg.o $(LIBPG_QUERY_OBJECTS)

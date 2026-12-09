@@ -512,6 +512,21 @@ libpg_query 18.1.0 is a 2.8 MB stripped shared object, of which its
 protobuf path is about 0.53 MB; the 4.09 MB `pg_query.upb.h` is a header
 and is not installed. The vendoring stage and each dialect's parser stage re-measure.
 
+Re-measured by the vendoring stage (Stage 1, #3) on 2026-12-09, with
+libpg_query 18.1.0 and its five patches (§4.6) as the only native code:
+
+| Measure | Value |
+| --- | --- |
+| Source tarball (`R CMD build`) | 2.88 MB: vendored libpg_query 2.60 MB, upstream fixtures 0.37 MB, compressed |
+| Build, serial, macOS x86_64 (Apple clang 17, R's `-g -O2`) | 51 s |
+| Build, serial, Linux (`rocker/r-ver`, R 4.6.2, gcc, `-g -O2`) | 69 s |
+| Installed, macOS | 3.6 MB (`zusql.so` 3.65 MB) |
+| Installed, Linux with `-g` | 14 MB (`zusql.so` 14.3 MB): the installed-size NOTE, accepted (D19) |
+
+The fixtures are libpg_query's own test cases (§10), shipped so that
+`tests/c` runs from the tarball on every CI leg; `fingerprint.tsv` is the
+largest, 1.1 MB, 0.34 MB compressed.
+
 ### 4.6 Patches
 
 Properties that conflict with CRAN are patched in `tools/patches/` and
@@ -548,6 +563,41 @@ few hundred lines, the alternative build of D19 becomes the plan.
 CI runs `nm -u` on the built objects and fails on `stdout`, `stderr`,
 `printf`, `abort`, `exit` and the system RNG.
 
+**As vendored (Stage 1, 2026-12-09).** Five libpg_query patches, about
+220 changed lines in all, so D19's alternative build is not needed. Each
+is described in its own header and listed in `src/vendor/PROVENANCE`:
+
+1. `0001-warnings-to-buffer`. In 18.1.0 the stderr redirection above is
+   compiled out (`pg_query_internal.h` defines `DEBUG`, so no `pipe()`,
+   `dup()` or `dup2()` is built) and `ereport(WARNING)` text is lost. The
+   patch keeps it in a per-thread buffer returned as `stderr_buffer`.
+2. `0002-no-process-exit`, as above; flex's fatal errors and xxHash's
+   allocation failures in the fingerprint become ERRORs too.
+3. `0003-cran-warnings`, not foreseen: R CMD check reports upb's
+   `#pragma GCC diagnostic ignored` and gives a WARNING for each
+   significant compiler warning under gcc 15 and clang 23 with `-Wall
+   -pedantic` (`-Warray-bounds`, `-Wformat`, `-Wstrict-prototypes`, ISO C
+   extensions, stray `;`). No code path changes.
+4. `0004-exit-reentrant`, not foreseen: upstream's `pg_query_exit()`,
+   which `R_unload_zusql` calls, dereferences NULL when the thread never
+   parsed, and frees the top memory context while it sits on `aset.c`'s
+   freelist. On macOS a shared object with thread-local variables stays
+   mapped after `dlclose()`, so a reload parsed in freed memory. A
+   candidate for upstream.
+5. `0005-mingw-printf-format`, the `pg_config.h` patch D18 holds back
+   until a Windows check fails, and it did: MinGW's gcc checks
+   `format(printf)` against msvcrt, without `%zu`, so R CMD check on
+   Windows counted 37 `%z` warnings and their follow-ons as significant.
+   libpg_query's MinGW block picks `gnu_printf` through
+   `PG_PRINTF_ATTRIBUTE`, which PostgreSQL 18's `c.h` now redefines from
+   `PG_C_PRINTF_ATTRIBUTE`; the patch sets that too, and upb's
+   `UPB_PRINTF` likewise. Format checks only; the 32-bit block stays.
+
+`src/Makevars` also passes `-DPGDLLEXPORT=` (not on Windows, where
+`win32.h` defines it): PostgreSQL marks three PL/pgSQL functions
+`visibility("default")` through that macro, which `$(C_VISIBILITY)` does
+not override, so they would be exported beside `R_init_zusql`.
+
 ## 5. Public R API (proposed)
 
 ```r
@@ -570,9 +620,9 @@ sql_columns(x, dialect = "postgres")         # PostgreSQL only
 sql_deparse(p, pretty = FALSE, comments = TRUE)   # PostgreSQL only
 sql_plpgsql(x)                               # PostgreSQL only
 
-sql_dialects()                 # the four, with grammar and version
+sql_dialects()                 # the four: dialect, grammar, version, parser
 sql_limits(max_bytes = 64 * 2^20, max_nodes = 1e7)
-zusql_info()                   # every vendored part and its version
+zusql_info()                   # every vendored part: part, version, dialect
 ```
 
 `dialect` is one of `"postgres"`, `"sqlite"`, `"spark"` and `"duckdb"`,
@@ -920,9 +970,18 @@ any of them.
   `polyglotSQL`, engine exactness in the four dialects the family uses
   goes here, with no Rust. The vendoring stage re-reads `polyglotSQL`'s
   NEWS; if it gains engine-exact parsers for these dialects, stop here.
+  Re-read on 2026-12-09 (Stage 1): CRAN still has 0.1.3 (2026-11-10).
+  Its NEWS for 0.1.0 to 0.1.3 records `polyglot-sql` crate updates (0.6.2
+  to 0.14.1), new dialects (SAP HANA, Vertica), transpile and semantic
+  error classes and build changes, and no engine-exact parser for
+  PostgreSQL, SQLite, Spark or DuckDB. The build goes on.
 - **D2 (C).** Vendor libpg_query whole at a release tag, with the two
   §4.6 patches and no others; no hand-trimming in v0.1.0 (D19).
-  Upstream's compiler flags are not carried over (D18).
+  Upstream's compiler flags are not carried over (D18). Amended by the
+  vendoring stage on 2026-12-09: five patches, the two plus one for the
+  compiler warnings R CMD check counts, one making `pg_query_exit()`
+  safe for `R_unload_zusql`, and D18's `pg_config.h` patch for MinGW's
+  format checks (§4.6, "As vendored").
 - **D3 (C).** A minimal JSON walker in C builds PostgreSQL's node table,
   not `zujson`: the JSON is the vendored code's own output, `zujson` has
   no C API, and its list route costs a second pass and a depth cap.
@@ -989,7 +1048,10 @@ any of them.
   turns off `USE_FLOAT8_BYVAL` and truncates `%zu` and `%p` in
   PostgreSQL's own `snprintf` but touches no parse; this is reported
   upstream. Upstream's `-f`, `-W` and `-O` flags are dropped, since CRAN
-  warns on them.
+  warns on them. On 2026-12-09 the Windows check failed (MinGW's
+  `printf` format archetype), so `0005-mingw-printf-format` patches the
+  MinGW block of `pg_config.h`; the 32-bit block is left as it is
+  (§4.6, "As vendored").
 - **D19 (C).** Accept the installed-size NOTE and explain it in
   `cran-comments.md` as compiled code in `libs`. Never ship libpg_query's
   C++ `pg_query.pb.*` files (11.6 MB). Dropping upb saves about 0.5 MB at
@@ -1068,6 +1130,8 @@ are kept. The numbers stay so that references elsewhere resolve.
 
 - **Q1.** Does Rtools build the tree unchanged? Very likely, with no
   `pg_config.h` patch; upstream's compiler flags are dropped (D18).
+  Answered by Stage 1: it builds, but R CMD check needed a five-line
+  `pg_config.h` patch for MinGW's format checks (D18).
 - **Q2.** Size: accept the NOTE (D19).
 - **Q3.** Following four upstreams: grammar re-pins are minor versions,
   batched at most quarterly, watched weekly (D20).

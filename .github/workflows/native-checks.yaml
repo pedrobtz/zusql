@@ -1,0 +1,101 @@
+on:
+  # No `push:`. A pull request already checks its merge with main, so the
+  # push after merge would check the same tree again, in every package at
+  # once. Main is checked by the schedule below, which skips a commit it has
+  # already checked (r-actions README, "Pushes to main").
+  # `labeled`/`unlabeled` so that adding or removing a CI label reruns it.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # The full set runs weekly, in zusql's Sunday slot, and on demand:
+  # `gh workflow run native-checks.yaml --ref main`.
+  schedule:
+    - cron: "41 3 * * 0"
+  workflow_dispatch:
+
+name: native-checks
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# `profile` goes to the three workflows it changes: quick skips the asan
+# containers, valgrind and cran-special. lto, rchk and analyzers take minutes
+# either way and run on every push. gctorture has its own caller,
+# gctorture.yaml, with step 100 on a schedule. Every job tests the CI labels
+# first (ci.md, Labels), so a skip needs no runner.
+jobs:
+  # NOT_CRAN=true: test-vendor.R then builds tests/c with R's flags, so
+  # libpg_query's own fixtures run under UBSan (clang and gcc) and, in the
+  # asan containers, ASan (roadmap Stage 1 exit criteria).
+  sanitizers:
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
+    uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
+    with:
+      asan: true
+      profile: auto
+      env: |
+        NOT_CRAN=true
+
+  valgrind:
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
+    uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
+    with:
+      profile: auto
+
+  lto:
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
+    uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
+
+  rchk:
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
+    uses: pedrobtz/r-actions/.github/workflows/rchk.yml@v1
+
+  analyzers:
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
+    uses: pedrobtz/r-actions/.github/workflows/analyzers.yml@v1
+    with:
+      # libpg_query, PostgreSQL's parser in about 100 files, compiles without
+      # the analyzer: under -fanalyzer cc1 was killed for memory on
+      # pg_query_outfuncs_protobuf.c (it includes the 4 MB pg_query.upb.h)
+      # after seven minutes and a dozen objects. Its findings would not gate
+      # (vendored code, not ours to fix in place). zusql's own C is analysed.
+      skip: |
+        src/vendor
+
+  cran-special:
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
+    uses: pedrobtz/r-actions/.github/workflows/cran-special.yml@v1
+    with:
+      profile: auto

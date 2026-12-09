@@ -40,6 +40,11 @@ jobs:
       # Binaries for the R-devel Linux legs: without them the Suggests build
       # from source (5 of the 6 minutes on clang23, Stage 0).
       pre-install: Rscript tools/ci-binaries.R
+      # test-vendor.R builds tests/c, libpg_query and the R-free glue
+      # without R, and runs libpg_query's own fixtures, on every leg here,
+      # Windows included; it skips on CRAN (a second build of libpg_query).
+      env: |
+        NOT_CRAN=true
       # The shared default plus Windows R-devel, which nothing else checks
       # (the containers cover R-devel on Linux only).
       runners: >-

@@ -49,3 +49,7 @@ po/*~
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# tests/c built in place by `make -C tests/c check` (test-vendor.R builds
+# in a temporary directory instead)
+tests/c/build/

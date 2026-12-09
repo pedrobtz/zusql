@@ -21,17 +21,26 @@ columns as they are.
 check. Add `(own)` when that workflow is the package's own rather than a
 call to r-actions.
 
-| Check         | Status | Where |
-| ------------- | ------ | ----- |
-| sanitizers    | gap #3 |       |
-| valgrind      | gap #3 |       |
-| rchk          | gap #3 |       |
-| gctorture     | gap #3 |       |
-| analyzers     | gap #3 |       |
-| alloc-failure | gap #4 |       |
-| mutation      | gap #4 |       |
-| fuzz          | gap #5 |       |
-| fuzz-reach    | gap #5 |       |
+| Check         | Status | Where              |
+| ------------- | ------ | ------------------ |
+| sanitizers    | done   | native-checks.yaml |
+| valgrind      | done   | native-checks.yaml |
+| rchk          | done   | native-checks.yaml |
+| gctorture     | done   | gctorture.yaml     |
+| analyzers     | done   | native-checks.yaml |
+| alloc-failure | gap #4 |                    |
+| mutation      | gap #4 |                    |
+| fuzz          | gap #5 |                    |
+| fuzz-reach    | gap #5 |                    |
+
+`analyzers` analyses zusql's own C (`src/*.c`); `src/vendor` compiles
+without `-fanalyzer` (its `skip` input), since gcc ran out of memory on
+libpg_query's protobuf output file and the whole of PostgreSQL's parser
+would not fit the job's time.
+
+The sanitizer legs also build and run `tests/c` (libpg_query's own parse,
+scan and split fixtures, with no R in the binary) under R's instrumented
+flags, through `tests/testthat/test-vendor.R` with `NOT_CRAN=true`.
 
 ## Boundaries
 

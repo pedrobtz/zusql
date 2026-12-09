@@ -1,0 +1,82 @@
+zusql patch 5 of libpg_query 18.1.0: gnu_printf format checks under MinGW gcc
+
+MinGW's gcc checks a format(printf) attribute against msvcrt's printf,
+which has no %zu, so R CMD check on Windows reported 37 "unknown
+conversion type character 'z'" warnings, and the extra-argument and type
+warnings that follow, as significant. libpg_query's pg_config.h already
+chooses gnu_printf for MinGW, but through PG_PRINTF_ATTRIBUTE, which
+PostgreSQL 18's c.h now redefines from PG_C_PRINTF_ATTRIBUTE (printf); here
+the MinGW branch sets PG_C_PRINTF_ATTRIBUTE and PG_CXX_PRINTF_ATTRIBUTE
+too. upb's UPB_PRINTF, defined in upb.c, port/def.inc and
+generated_code_support.h, says gnu_printf under MinGW gcc as well. The
+format checks only: R 4.2 on uses the UCRT, whose printf has %zu, and
+PostgreSQL formats through its own snprintf.c. This is the pg_config.h
+patch D18 reserves for a failing Windows check (design section 4.6).
+
+Local to zusql; a candidate for upstream (the pg_config.h half).
+---
+--- a/src/postgres/include/pg_config.h
++++ b/src/postgres/include/pg_config.h
+@@ -957,6 +957,11 @@
+ #define PG_PRINTF_ATTRIBUTE printf
+ #elif defined(__MINGW32__) || defined(__MINGW64__) || defined(__MSYS__) || defined(__CYGWIN__)
+ #define PG_PRINTF_ATTRIBUTE gnu_printf
++/* zusql: PostgreSQL 18's c.h takes the archetype from these two */
++#undef PG_C_PRINTF_ATTRIBUTE
++#define PG_C_PRINTF_ATTRIBUTE gnu_printf
++#undef PG_CXX_PRINTF_ATTRIBUTE
++#define PG_CXX_PRINTF_ATTRIBUTE gnu_printf
+ #endif
+ #if defined(__MINGW32__) || defined(__MINGW64__) || defined(__MSYS__) || defined(__CYGWIN__)
+ #undef HAVE_MBSTOWCS_L
+--- a/vendor/upb/upb.c
++++ b/vendor/upb/upb.c
+@@ -284,8 +284,14 @@
+ #define UPB_FORCEINLINE __inline__ __attribute__((always_inline)) static
+ #define UPB_NOINLINE __attribute__((noinline))
+ #define UPB_NORETURN __attribute__((__noreturn__))
++#if defined(__MINGW32__) && !defined(__clang__)
++/* zusql: MinGW's gcc checks "printf" formats as msvcrt's, without %zu */
++#define UPB_PRINTF(str, first_vararg) \
++  __attribute__((format(gnu_printf, str, first_vararg)))
++#else
+ #define UPB_PRINTF(str, first_vararg) \
+   __attribute__((format(printf, str, first_vararg)))
++#endif
+ #elif defined(_MSC_VER)
+ #define UPB_NOINLINE
+ #define UPB_FORCEINLINE static
+--- a/vendor/upb/upb/generated_code_support.h
++++ b/vendor/upb/upb/generated_code_support.h
+@@ -286,8 +286,14 @@
+ #define UPB_FORCEINLINE __inline__ __attribute__((always_inline)) static
+ #define UPB_NOINLINE __attribute__((noinline))
+ #define UPB_NORETURN __attribute__((__noreturn__))
++#if defined(__MINGW32__) && !defined(__clang__)
++/* zusql: MinGW's gcc checks "printf" formats as msvcrt's, without %zu */
++#define UPB_PRINTF(str, first_vararg) \
++  __attribute__((format(gnu_printf, str, first_vararg)))
++#else
+ #define UPB_PRINTF(str, first_vararg) \
+   __attribute__((format(printf, str, first_vararg)))
++#endif
+ #elif defined(_MSC_VER)
+ #define UPB_NOINLINE
+ #define UPB_FORCEINLINE static
+--- a/vendor/upb/upb/port/def.inc
++++ b/vendor/upb/upb/port/def.inc
+@@ -288,8 +288,14 @@
+ #define UPB_FORCEINLINE __inline__ __attribute__((always_inline)) static
+ #define UPB_NOINLINE __attribute__((noinline))
+ #define UPB_NORETURN __attribute__((__noreturn__))
++#if defined(__MINGW32__) && !defined(__clang__)
++/* zusql: MinGW's gcc checks "printf" formats as msvcrt's, without %zu */
++#define UPB_PRINTF(str, first_vararg) \
++  __attribute__((format(gnu_printf, str, first_vararg)))
++#else
+ #define UPB_PRINTF(str, first_vararg) \
+   __attribute__((format(printf, str, first_vararg)))
++#endif
+ #elif defined(_MSC_VER)
+ #define UPB_NOINLINE
+ #define UPB_FORCEINLINE static

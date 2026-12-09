@@ -8,7 +8,47 @@ DESCRIPTION.
 Vendored third-party sources
 ----------------------------
 
-None yet. This file is completed as each library is vendored, from Stage 1
-of the roadmap (.agents/roadmap.md) onward: one entry per library, with its
-version, source, copyright holders and licence, and a matching cph entry in
+zusql bundles third-party code in src/vendor/. src/vendor/PROVENANCE
+records each library's upstream release, commit, file hashes and the local
+patches applied (tools/patches/). Each holder below has a cph entry in
 DESCRIPTION.
+
+libpg_query 18.1.0 (src/vendor/libpg_query/)
+
+  PostgreSQL's parser as a C library, from
+  https://github.com/pganalyze/libpg_query.
+  Copyright (c) 2015, Lukas Fittl; Copyright (c) 2016-2023, Duboce Labs,
+  Inc. (pganalyze).
+  BSD 3-Clause licence; the full text is in
+  src/vendor/libpg_query/LICENSE. zusql applies the patches in
+  tools/patches/libpg_query/.
+
+PostgreSQL 18.6 (src/vendor/libpg_query/src/postgres/)
+
+  The PostgreSQL sources libpg_query extracts (parser, scanner, memory
+  contexts, error handling, PL/pgSQL).
+  Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group;
+  Portions Copyright (c) 1994, The Regents of the University of California.
+  PostgreSQL licence; the full text is in
+  src/vendor/libpg_query/src/postgres/COPYRIGHT.
+
+upb 36.2 (src/vendor/libpg_query/vendor/upb/)
+
+  The upb runtime of Protocol Buffers, as libpg_query bundles it.
+  Copyright 2008 Google Inc. (now Google LLC). All rights reserved.
+  BSD 3-Clause licence; the full text is in
+  src/vendor/libpg_query/vendor/upb/LICENSE.
+
+utf8_range 36.2 (src/vendor/libpg_query/vendor/upb/third_party/utf8_range/)
+
+  Fast UTF-8 validation, from protobuf's third_party/utf8_range.
+  Copyright (c) 2019 Yibo Cai; Copyright 2022 Google LLC.
+  MIT licence; the full text is in
+  src/vendor/libpg_query/vendor/upb/third_party/utf8_range/LICENSE.
+
+xxHash 0.8.0 (src/vendor/libpg_query/vendor/xxhash/)
+
+  Fast non-cryptographic hashing, used by libpg_query's fingerprints.
+  Copyright (C) 2012-2020 Yann Collet.
+  BSD 2-Clause licence; the full text is in the header comment of
+  src/vendor/libpg_query/vendor/xxhash/xxhash.h and xxhash.c.

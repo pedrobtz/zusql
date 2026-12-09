@@ -18,7 +18,7 @@ release.
 | Stage | Title | CI | Issue | Pull request | Done |
 | --- | --- | --- | --- | --- | --- |
 | 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zusql/issues/2) | [#21](https://github.com/pedrobtz/zusql/pull/21) | 2026-12-09 |
-| 1 | [Vendoring libpg_query and Windows](#stage-1--vendoring-libpg_query-and-windows) | full | [#3](https://github.com/pedrobtz/zusql/issues/3) | | |
+| 1 | [Vendoring libpg_query and Windows](#stage-1--vendoring-libpg_query-and-windows) | full | [#3](https://github.com/pedrobtz/zusql/issues/3) | [#23](https://github.com/pedrobtz/zusql/pull/23) | 2026-12-09 |
 | 2 | [Shared layer and PostgreSQL tokens](#stage-2--shared-layer-and-postgresql-tokens) | quick | [#4](https://github.com/pedrobtz/zusql/issues/4) | | |
 | 3 | [PostgreSQL parse and node table](#stage-3--postgresql-parse-and-node-table) | full | [#5](https://github.com/pedrobtz/zusql/issues/5) | | |
 | 4 | [PostgreSQL fingerprints, deparse and PL/pgSQL](#stage-4--postgresql-fingerprints-deparse-and-plpgsql) | full | [#6](https://github.com/pedrobtz/zusql/issues/6) | | |
@@ -142,6 +142,18 @@ binary that builds without R.
 - `vendor.yml` green; `PROVENANCE` lists upstream plus exactly the two
   patches.
 - Every Tests line exists, uses its oracle, and was seen to fail.
+
+**Deviation, 2026-12-09.** `PROVENANCE` lists five patches, not two
+(about 220 changed lines, under §4.6's few hundred): the two planned, plus
+`0003-cran-warnings` (R CMD check's significant warnings and upb's
+diagnostic pragmas under gcc 15 and clang 23), `0004-exit-reentrant`
+(`pg_query_exit()`, which `R_unload_zusql` calls, crashed with nothing
+parsed and left freed memory for the next parse after a reload) and
+`0005-mingw-printf-format` (D18's `pg_config.h` patch: the Windows check
+failed on MinGW's `printf` format checks). The
+exit criterion reads "upstream plus exactly the listed patches";
+`tools/vendor/verify` checks that. Recorded in design §4.6 ("As
+vendored"), D2 and D18.
 
 **Design.** [§4.1](design.md#41-postgresql-libpg_query),
 [§4.5](design.md#45-size), [§4.6](design.md#46-patches), D1, D2, D18, D19.

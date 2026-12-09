@@ -1,0 +1,122 @@
+# Hide every symbol but R_init_zusql (design section 3, R3): four parsers and
+# PostgreSQL's hundreds of global names (palloc, ...) share one shared object.
+# PGDLLEXPORT is emptied because PostgreSQL marks three PL/pgSQL functions
+# visibility("default") with it, which $(C_VISIBILITY) does not override.
+# On Windows, zusql-win.def lists the one export instead (Makevars.win).
+# No upstream -f, -W or -O flags: R CMD check warns on them (D18).
+#
+# Portable make: R compiles only src/*.c on its own, so the vendored objects
+# are listed. tools/vendor/libpg_query.sh writes the list between the markers
+# and tools/vendor/verify checks it is exactly what upstream's Makefile
+# compiles (design section 4.1). Makevars.win includes this file.
+LIBPG_QUERY_INCLUDES = -Ivendor/libpg_query -Ivendor/libpg_query/vendor \
+	-Ivendor/libpg_query/vendor/upb \
+	-Ivendor/libpg_query/vendor/upb/third_party/utf8_range \
+	-Ivendor/libpg_query/src/include -Ivendor/libpg_query/src/postgres/include
+
+PKG_CPPFLAGS = $(LIBPG_QUERY_INCLUDES) -DPGDLLEXPORT=
+PKG_CFLAGS = $(C_VISIBILITY)
+
+# BEGIN libpg_query objects: written by tools/vendor/libpg_query.sh
+LIBPG_QUERY_OBJECTS = \
+	vendor/libpg_query/protobuf/pg_query.upb_minitable.o \
+	vendor/libpg_query/src/pg_query.o \
+	vendor/libpg_query/src/pg_query_deparse.o \
+	vendor/libpg_query/src/pg_query_fingerprint.o \
+	vendor/libpg_query/src/pg_query_is_utility_stmt.o \
+	vendor/libpg_query/src/pg_query_json_plpgsql.o \
+	vendor/libpg_query/src/pg_query_normalize.o \
+	vendor/libpg_query/src/pg_query_outfuncs_json.o \
+	vendor/libpg_query/src/pg_query_outfuncs_protobuf.o \
+	vendor/libpg_query/src/pg_query_parse.o \
+	vendor/libpg_query/src/pg_query_parse_plpgsql.o \
+	vendor/libpg_query/src/pg_query_raw_tree_walker_supports.o \
+	vendor/libpg_query/src/pg_query_readfuncs_protobuf.o \
+	vendor/libpg_query/src/pg_query_scan.o \
+	vendor/libpg_query/src/pg_query_split.o \
+	vendor/libpg_query/src/pg_query_summary.o \
+	vendor/libpg_query/src/pg_query_summary_statement_type.o \
+	vendor/libpg_query/src/pg_query_summary_truncate.o \
+	vendor/libpg_query/src/postgres/src_backend_access_common_tupdesc.o \
+	vendor/libpg_query/src/postgres/src_backend_catalog_catalog.o \
+	vendor/libpg_query/src/postgres/src_backend_catalog_namespace.o \
+	vendor/libpg_query/src/postgres/src_backend_catalog_pg_proc.o \
+	vendor/libpg_query/src/postgres/src_backend_commands_define.o \
+	vendor/libpg_query/src/postgres/src_backend_commands_functioncmds.o \
+	vendor/libpg_query/src/postgres/src_backend_nodes_bitmapset.o \
+	vendor/libpg_query/src/postgres/src_backend_nodes_copyfuncs.o \
+	vendor/libpg_query/src/postgres/src_backend_nodes_equalfuncs.o \
+	vendor/libpg_query/src/postgres/src_backend_nodes_extensible.o \
+	vendor/libpg_query/src/postgres/src_backend_nodes_list.o \
+	vendor/libpg_query/src/postgres/src_backend_nodes_makefuncs.o \
+	vendor/libpg_query/src/postgres/src_backend_nodes_nodeFuncs.o \
+	vendor/libpg_query/src/postgres/src_backend_nodes_value.o \
+	vendor/libpg_query/src/postgres/src_backend_optimizer_util_var.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_gram.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_parse_coerce.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_parse_collate.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_parse_expr.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_parse_node.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_parse_type.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_parser.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_scan.o \
+	vendor/libpg_query/src/postgres/src_backend_parser_scansup.o \
+	vendor/libpg_query/src/postgres/src_backend_storage_ipc_ipc.o \
+	vendor/libpg_query/src/postgres/src_backend_tcop_postgres.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_activity_pgstat_database.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_arrayfuncs.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_arrayutils.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_datum.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_expandeddatum.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_format_type.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_name.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_numutils.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_oid.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_regproc.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_ruleutils.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_adt_varlena.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_cache_funccache.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_cache_lsyscache.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_cache_syscache.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_error_assert.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_error_elog.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_fmgr_fmgr.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_fmgr_funcapi.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_init_globals.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_mb_mbutils.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_misc_guc_tables.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_misc_stack_depth.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_mmgr_alignedalloc.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_mmgr_aset.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_mmgr_bump.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_mmgr_generation.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_mmgr_mcxt.o \
+	vendor/libpg_query/src/postgres/src_backend_utils_mmgr_slab.o \
+	vendor/libpg_query/src/postgres/src_common_encnames.o \
+	vendor/libpg_query/src/postgres/src_common_hashfn.o \
+	vendor/libpg_query/src/postgres/src_common_keywords.o \
+	vendor/libpg_query/src/postgres/src_common_kwlookup.o \
+	vendor/libpg_query/src/postgres/src_common_psprintf.o \
+	vendor/libpg_query/src/postgres/src_common_stringinfo.o \
+	vendor/libpg_query/src/postgres/src_common_wchar.o \
+	vendor/libpg_query/src/postgres/src_pl_plpgsql_src_pl_comp.o \
+	vendor/libpg_query/src/postgres/src_pl_plpgsql_src_pl_funcs.o \
+	vendor/libpg_query/src/postgres/src_pl_plpgsql_src_pl_gram.o \
+	vendor/libpg_query/src/postgres/src_pl_plpgsql_src_pl_handler.o \
+	vendor/libpg_query/src/postgres/src_pl_plpgsql_src_pl_scanner.o \
+	vendor/libpg_query/src/postgres/src_port_pg_bitutils.o \
+	vendor/libpg_query/src/postgres/src_port_pg_popcount_aarch64.o \
+	vendor/libpg_query/src/postgres/src_port_pgstrcasecmp.o \
+	vendor/libpg_query/src/postgres/src_port_qsort.o \
+	vendor/libpg_query/src/postgres/src_port_snprintf.o \
+	vendor/libpg_query/src/postgres/src_port_strerror.o \
+	vendor/libpg_query/src/postgres/src_port_strlcpy.o \
+	vendor/libpg_query/src/postgres_deparse.o \
+	vendor/libpg_query/vendor/upb/third_party/utf8_range/utf8_range.o \
+	vendor/libpg_query/vendor/upb/upb.o \
+	vendor/libpg_query/vendor/xxhash/xxhash.o
+# END libpg_query objects
+
+# zusql.o is the only file that includes R; zusql_pg.o is the R-free glue
+# that tests/c builds too (design D9).
+OBJECTS = zusql.o zusql_pg.o $(LIBPG_QUERY_OBJECTS)

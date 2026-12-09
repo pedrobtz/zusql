@@ -1,0 +1,13 @@
+# libpg_query 18.1.0 (c1546e7e97edc93fe8474d7a59881e91fbf48cfc), test/split_tests.c, array tests.
+# Written by tools/vendor/libpg_query-fixtures.sh: do not edit.
+# One case per line, fields separated by tabs; \\, \t, \n, \r and
+# \xHH (other control bytes, a leading #) are escapes.
+input	scanner	parser
+		
+SELECT 1	loc=0,len=8	loc=0,len=8
+SELECT 1; SELECT 2	loc=0,len=8;loc=9,len=9	loc=0,len=8;loc=10,len=8
+SELECT 1; SELECT 2; SELECT 3	loc=0,len=8;loc=9,len=9;loc=19,len=9	loc=0,len=8;loc=10,len=8;loc=20,len=8
+SELECT /* comment with ; */ 1; SELECT 2	loc=0,len=29;loc=30,len=9	loc=0,len=29;loc=31,len=8
+SELECT --othercomment with ;\n 1; SELECT 2	loc=0,len=31;loc=32,len=9	loc=0,len=31;loc=33,len=8
+CREATE RULE x AS ON SELECT TO tbl DO (SELECT 1; SELECT 2)	loc=0,len=57	loc=0,len=57
+SELECT 1;\n;\n-- comment\nSELECT 2;\n;	loc=0,len=8;loc=11,len=20	loc=0,len=8;loc=23,len=8
