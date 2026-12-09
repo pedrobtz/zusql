@@ -827,7 +827,7 @@ static void run_warning_lines(void) {
     return;
   }
   const char *buffer = "WARNING:  first\nNOTICE:  second: with  colons\n\nno level\n"
-                       "lower:  kept\nWARNING:  \nX:  y\n:  z\nWARNING: one space\nlast";
+                       "lower:  kept\nWARNING:  \nAZ:  y\n:  z\nWARNING: one space\nlast";
   const char *want[] = {"first", "second: with  colons", "no level", "lower:  kept",
                         "y",     ":  z",                 "WARNING: one space", "last"};
   const int n_want = (int) (sizeof(want) / sizeof(want[0]));

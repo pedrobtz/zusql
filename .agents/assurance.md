@@ -81,6 +81,17 @@ All 8 survivors were read:
 
   The sanitizer legs run `tests/c` under ASan.
 
+The pull request's run on `4b7e364`, after the warning lines moved into
+C, killed 123 of 134 mutants. The same eight survived, and three new
+ones were read:
+
+- `n + 1` to `n - 1` in `copy_bytes()`, a two-byte heap overflow that
+  only ASan sees;
+- `i < len` to `<=` in `pg_level_prefix()`, which is equivalent because
+  `line[len]` is the line's `\n` or the buffer's NUL;
+- `<= 'Z'` to `< 'Z'` in the same function, killed since by the `AZ:`
+  line in `test_glue.c`.
+
 ## Boundaries
 
 One row per boundary the package crosses. An oracle knows the answer:
