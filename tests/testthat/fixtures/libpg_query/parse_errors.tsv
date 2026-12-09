@@ -1,0 +1,8 @@
+# libpg_query 18.1.0 (c1546e7e97edc93fe8474d7a59881e91fbf48cfc), test/parse_tests.c, array error_tests.
+# Written by tools/vendor/libpg_query-fixtures.sh: do not edit.
+# One case per line, fields separated by tabs; \\, \t, \n, \r and
+# \xHH (other control bytes, a leading #) are escapes.
+input	message
+SELECT format /* c */ json	syntax error at or near "format"
+SELECT U&'d\\0061t\\+000061' /* c */ UESCAPE	UESCAPE must be followed by a simple string literal at end of input
+SELECT 'a' /* c */\n'b'	syntax error at or near "'b'"

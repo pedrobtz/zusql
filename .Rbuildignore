@@ -17,3 +17,4 @@
 ^pkgdown$
 ^tools/ci-run-tests\.R$
 ^tools/ci-binaries\.R$
+^tests/c/build$
