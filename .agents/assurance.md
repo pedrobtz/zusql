@@ -28,8 +28,8 @@ call to r-actions.
 | rchk          | done   | native-checks.yaml |
 | gctorture     | done   | gctorture.yaml     |
 | analyzers     | done   | native-checks.yaml |
-| alloc-failure | gap #4 |                    |
-| mutation      | gap #4 |                    |
+| alloc-failure | done   | alloc-failure.yaml |
+| mutation      | done   | mutation.yaml      |
 | fuzz          | gap #5 |                    |
 | fuzz-reach    | gap #5 |                    |
 
@@ -41,6 +41,56 @@ would not fit the job's time.
 The sanitizer legs also build and run `tests/c` (libpg_query's own parse,
 scan and split fixtures, with no R in the binary) under R's instrumented
 flags, through `tests/testthat/test-vendor.R` with `NOT_CRAN=true`.
+
+`alloc-failure` fails each allocation of `tools/alloc-exercise.R` in
+turn: every Stage 2 function over PostgreSQL, so libpg_query's scanner,
+raw parser and scanner split and zusql's own row tables. `target-pattern`
+counts the runs that ended in zusql's "zusql: out of memory.". Its
+first dispatch (2026-12-09) found two faults in zusql, both fixed in
+Stage 2: the warning relay's regular expression (R's TRE crashes when
+its own allocation fails), and a lost `stderr_buffer` read as "no
+warnings". It also found 13 crashes inside libpg_query's wrappers, with
+unchecked `malloc` and an error raised with no handler. Those are
+tracked in #26, which needs a vendored patch.
+
+`mutation` mutates `src/zusql_common.c` and `src/zusql_pg.c`, zusql's C
+that needs no R, against `tests/c/test_glue.c`. `src/zusql.c`, the
+`.Call` layer, is checked by the R suite only. No test there reaches the
+rollbacks in `zusql_pg.c` that only a failed allocation reaches
+(`alloc-failure` runs them). These are the token rows, the scanner
+split's rows, and the lines of one warning buffer.
+
+The first dispatch (2026-12-09, on `7b5ce51`) killed 99 of 107 mutants.
+All 8 survivors were read:
+
+- Six are equivalent:
+  - `cls <= NONE` to `<`, since `class_names[0]` is NULL;
+  - the two overflow comparisons in `grow()`, where `new_cap == *cap`
+    cannot happen and `new_cap == SIZE_MAX / size` fails in `realloc`;
+  - `i < len` to `<=` in the UTF-8 validator, which only reads the NUL
+    every R string ends with;
+  - `byte < c->byte` to `<=` in the cursor, which recounts the same
+    characters;
+  - `cursorpos > 0` to `>=`, which gives 0 either way.
+- Two are visible to a sanitizer only:
+  - `cls >= N_CLASSES` to `>`, an out-of-bounds read of
+    `class_names[N]`, which `test_glue.c` asks for and which happens to
+    read NULL;
+  - `i++` to `i--` in `zusql_result_free()`, which leaks every warning
+    but the first.
+
+  The sanitizer legs run `tests/c` under ASan.
+
+The pull request's run on `4b7e364`, after the warning lines moved into
+C, killed 123 of 134 mutants. The same eight survived, and three new
+ones were read:
+
+- `n + 1` to `n - 1` in `copy_bytes()`, a two-byte heap overflow that
+  only ASan sees;
+- `i < len` to `<=` in `pg_level_prefix()`, which is equivalent because
+  `line[len]` is the line's `\n` or the buffer's NUL;
+- `<= 'Z'` to `< 'Z'` in the same function, killed since by the `AZ:`
+  line in `test_glue.c`.
 
 ## Boundaries
 
@@ -59,6 +109,10 @@ the test.
 <!-- markdownlint-disable MD013 -->
 | Boundary                         | Oracle                                                                   | Carried by |
 | -------------------------------- | ------------------------------------------------------------------------ | ---------- |
+| UTF-8 input and character offsets | R's `validUTF8()` over boundary and seeded inputs; an independent decoder over every sequence of up to three bytes | `test-positions.R`, `tests/c/test_glue.c` |
+| PostgreSQL scanner (tokens, parameters) | libpg_query's `scan` cases; PostgreSQL's lexical documentation for classes | `test-tokens.R`, `test-parameters.R`, `tests/c/test_glue.c` |
+| PostgreSQL statements and split  | libpg_query's `split`, `parse` and `parse_errors` cases; `pg_query_is_utility_stmt()` | `test-split.R`, `test-statements.R`, `tests/c/test_glue.c` |
+| lean-linq corpus (PostgreSQL)    | lean-linq's goldens, run against a real server; round trip of the `:name` rewrite | `test-lean-linq.R` |
 | PostgreSQL parser and node table | libpg_query's own `*_tests.c` cases and `summary_tests.c`                | gap #5     |
 | protobuf decoding (deparse)      | libpg_query's `deparse` cases, and `parse(deparse(parse(s))) == parse(s)` | gap #6     |
 | normalisation output (`emits`)   | libpg_query's `normalize` and `fingerprint` cases                        | gap #6     |
@@ -74,5 +128,5 @@ One row per limit the package enforces. "Straddled by" is the test of
 
 | Limit       | Unit            | Straddled by |
 | ----------- | --------------- | ------------ |
-| `max_bytes` | input bytes     | gap #4       |
+| `max_bytes` | input bytes     | `test-limits.R`, every function; `tests/c/test_glue.c` |
 | `max_nodes` | parse-tree nodes | gap #5       |

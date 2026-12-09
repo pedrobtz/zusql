@@ -51,5 +51,6 @@ po/*~
 .claude/settings.local.json
 
 # tests/c built in place by `make -C tests/c check` (test-vendor.R builds
-# in a temporary directory instead)
+# in a temporary directory instead), and by the mutation workflow
 tests/c/build/
+tests/c/build-mutation/

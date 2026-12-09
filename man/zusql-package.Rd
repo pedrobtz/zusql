@@ -34,6 +34,7 @@ Other contributors:
   \item Google LLC (upb and utf8_range, bundled in src/vendor/libpg_query/vendor/upb) [copyright holder]
   \item Yibo Cai (utf8_range, bundled in src/vendor/libpg_query/vendor/upb) [copyright holder]
   \item Yann Collet (xxHash, bundled in src/vendor/libpg_query/vendor/xxhash) [copyright holder]
+  \item Nick Palladinos (lean-linq's golden SQL, in tests/testthat/fixtures/lean-linq) [copyright holder]
 }
 
 }

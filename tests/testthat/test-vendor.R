@@ -1,8 +1,9 @@
 # The vendored libpg_query inside zusql (roadmap Stage 1).
 #
-# The first two tests build tests/c, the vendored code and the R-free glue
-# with no R headers, and run libpg_query's own fixtures through it. That
-# rebuilds libpg_query, about a minute, so they skip on CRAN; CI sets
+# The first three tests build tests/c, the vendored code and the R-free
+# layer with no R headers, and run libpg_query's own fixtures through it,
+# then the layer's own C tests (roadmap Stage 2). That rebuilds
+# libpg_query, about a minute, so they skip on CRAN; CI sets
 # NOT_CRAN=true on the R-CMD-check legs (Linux, macOS, Windows, the CRAN
 # containers) and the sanitizer legs (UBSan with clang and gcc, ASan in the
 # R-hub containers), where R's flags make it an instrumented build. They
@@ -20,14 +21,24 @@ test_that("libpg_query's parse, scan and split fixtures pass in tests/c", {
   cases <- vapply(
     c("parse", "parse_errors", "scan", "split"),
     function(name) {
-      lines <- readLines(file.path(root, "tests", "testthat", "fixtures", "libpg_query", paste0(name, ".tsv")))
+      lines <- readLines(file.path(
+        root,
+        "tests",
+        "testthat",
+        "fixtures",
+        "libpg_query",
+        paste0(name, ".tsv")
+      ))
       sum(!startsWith(lines, "#")) - 1L
     },
     0L
   )
   expect_identical(res$status, 0L)
   expect_match(res$summary, "^ok [0-9]+$")
-  expect_gte(suppressWarnings(as.integer(sub("^ok ", "", res$summary))), sum(cases))
+  expect_gte(
+    suppressWarnings(as.integer(sub("^ok ", "", res$summary))),
+    sum(cases)
+  )
 })
 
 test_that("a parse writes nothing to stdout or stderr and leaves descriptors as they were", {
@@ -42,6 +53,19 @@ test_that("a parse writes nothing to stdout or stderr and leaves descriptors as 
   expect_identical(res$status, 0L)
 })
 
+test_that("the R-free shared layer and PostgreSQL glue pass their C tests (tests/c/test_glue.c)", {
+  # The mutation build's target (roadmap Stage 2): UTF-8 against an
+  # independent decoder, offsets, the limit, the result tables, and the
+  # glue against scan.tsv, split.tsv, parse.tsv, parse_errors.tsv and
+  # pg_query_is_utility_stmt().
+  skip_on_cran()
+  root <- skip_if_no_source()
+  skip_if_no_c_toolchain()
+  res <- run_c_tests(root)
+  expect(grepl("^glue ok [0-9]+$", res$glue), c_tests_report(res))
+  expect_identical(res$status, 0L)
+})
+
 test_that("the shared object exports R_init_zusql and nothing else", {
   skip_on_os("windows") # nm does not list a DLL's exports; zusql-win.def does
   path <- zusql_dll_path()
@@ -50,7 +74,12 @@ test_that("the shared object exports R_init_zusql and nothing else", {
   if (identical(Sys.getenv("R_COVR"), "true")) {
     # covr's --coverage links gcc's static gcov runtime into the shared
     # object, with exports of its own; those are not zusql's.
-    exported <- grep("^__gcov_|^mangle_path$", exported, value = TRUE, invert = TRUE)
+    exported <- grep(
+      "^__gcov_|^mangle_path$",
+      exported,
+      value = TRUE,
+      invert = TRUE
+    )
   }
   expect_identical(sort(exported), "R_init_zusql")
 })
@@ -63,17 +92,46 @@ test_that("the shared object links no exit, abort, console stream or system RNG"
   # spellings of the streams and of assert(), and the descriptor calls
   # upstream's stderr capture made.
   forbidden <- c(
-    "abort", "assert", "__assert_fail", "__assert_rtn", "exit", "_exit",
-    "_Exit", "printf", "puts", "putchar", "sprintf", "vsprintf", "vprintf",
-    "__printf_chk", "__sprintf_chk", "__vsprintf_chk", "__vprintf_chk",
-    "stdout", "stderr", "stdin", "__stdoutp", "__stderrp", "__stdinp",
-    "rand", "random", "rand_r", "srand", "srandom", "srand48",
-    "dup", "dup2", "pipe"
+    "abort",
+    "assert",
+    "__assert_fail",
+    "__assert_rtn",
+    "exit",
+    "_exit",
+    "_Exit",
+    "printf",
+    "puts",
+    "putchar",
+    "sprintf",
+    "vsprintf",
+    "vprintf",
+    "__printf_chk",
+    "__sprintf_chk",
+    "__vsprintf_chk",
+    "__vprintf_chk",
+    "stdout",
+    "stderr",
+    "stdin",
+    "__stdoutp",
+    "__stderrp",
+    "__stdinp",
+    "rand",
+    "random",
+    "rand_r",
+    "srand",
+    "srandom",
+    "srand48",
+    "dup",
+    "dup2",
+    "pipe"
   )
   if (!zusql_is_installed()) {
     # devtools' load_all() compiles with -UNDEBUG, which turns assert()
     # back on; R CMD INSTALL keeps R's -DNDEBUG.
-    forbidden <- setdiff(forbidden, c("assert", "__assert_fail", "__assert_rtn"))
+    forbidden <- setdiff(
+      forbidden,
+      c("assert", "__assert_fail", "__assert_rtn")
+    )
   }
   expect_identical(intersect(undefined, forbidden), character())
 })

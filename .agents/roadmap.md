@@ -19,7 +19,7 @@ release.
 | --- | --- | --- | --- | --- | --- |
 | 0 | [Package identity](#stage-0--package-identity) | quick | [#2](https://github.com/pedrobtz/zusql/issues/2) | [#21](https://github.com/pedrobtz/zusql/pull/21) | 2026-12-09 |
 | 1 | [Vendoring libpg_query and Windows](#stage-1--vendoring-libpg_query-and-windows) | full | [#3](https://github.com/pedrobtz/zusql/issues/3) | [#23](https://github.com/pedrobtz/zusql/pull/23) | 2026-12-09 |
-| 2 | [Shared layer and PostgreSQL tokens](#stage-2--shared-layer-and-postgresql-tokens) | quick | [#4](https://github.com/pedrobtz/zusql/issues/4) | | |
+| 2 | [Shared layer and PostgreSQL tokens](#stage-2--shared-layer-and-postgresql-tokens) | quick | [#4](https://github.com/pedrobtz/zusql/issues/4) | [#25](https://github.com/pedrobtz/zusql/pull/25) | 2026-12-09 |
 | 3 | [PostgreSQL parse and node table](#stage-3--postgresql-parse-and-node-table) | full | [#5](https://github.com/pedrobtz/zusql/issues/5) | | |
 | 4 | [PostgreSQL fingerprints, deparse and PL/pgSQL](#stage-4--postgresql-fingerprints-deparse-and-plpgsql) | full | [#6](https://github.com/pedrobtz/zusql/issues/6) | | |
 | 5 | [PostgreSQL relations and columns](#stage-5--postgresql-relations-and-columns) | quick | [#7](https://github.com/pedrobtz/zusql/issues/7) | | |
@@ -208,6 +208,37 @@ token-level functions answer for PostgreSQL.
   rows in `.agents/assurance.md` filled.
 - The `max_bytes` row added to the Limits table.
 
+**Deviations, 2026-12-09.**
+
+- `zusql_warning` from the stderr patch, listed under Stage 3, came here:
+  `sql_statements()`, `sql_valid()` and `sql_split()` already run the
+  parser that issues PostgreSQL's WARNINGs, and dropping them would have
+  been silent. Stage 3 keeps `line` and `column` on `zusql_parse_error`
+  and `zusql_depth_error`.
+- Stage 3's CI line calls its results "the first native results held in
+  external pointers"; this stage's `.Call` already holds its result rows
+  (`zusql_result`) in an external pointer with a finalizer while it
+  builds R vectors. The tier stays `quick`, since Stage 3 is `full` and
+  builds on it, and a step-100 gctorture run was dispatched on this
+  stage's branch.
+- Every function takes `limits = sql_limits()` (design D32): §5 named
+  `sql_limits()` but not how a call receives it.
+- Not in the Tests list, added: `tests/c/test_glue.c` (run by
+  `test-vendor.R`), the C tests of `zusql_common.c` and `zusql_pg.c` that
+  `mutation.yml` mutates against; `test-statements.R` (kinds against
+  `parse` fixtures' JSON, `is_query`, `sql_valid()`, warnings).
+- Recorded in design §4 ("As built from Stage 2"), §5 and §8.2 ("As
+  built"), D31 (#24, folded into this stage) and D32.
+- alloc-failure's first dispatch found 13 crashes inside libpg_query's
+  wrappers. They come from unchecked `malloc`, and from errors raised
+  outside a `PG_TRY` in `pg_query_init()` and
+  `pg_query_enter_memory_context()`. The fix is a vendored patch, which
+  the design does not settle, so it is left open as
+  [#26](https://github.com/pedrobtz/zusql/issues/26). The stage's exit
+  criterion asks for the run, and it was made; its result is not clean.
+  zusql's own two faults from that run are fixed here: the R relay's
+  regular expression, and a lost warning buffer.
+
 **Design.** [§5](design.md#5-public-r-api-proposed),
 [§8.2](design.md#82-statements-tokens-parameters-and-splitting), D6, D15.
 
@@ -232,7 +263,9 @@ input.
 - `sql_parse()` with `tree = "table"`, `"json"` and `"list"`; protobuf
   and input kept as attributes (D8).
 - `zusql_parse_error` with `dialect`, `position`, `line`, `column`;
-  `zusql_depth_error`; `zusql_warning` from the stderr patch.
+  `zusql_depth_error`; `zusql_warning` from the stderr patch (relayed
+  since Stage 2, see its deviations; `sql_parse()` relays it the same
+  way).
 - `fuzz.yml` with a parser harness over the glue (seeded from the
   fixtures and corpus) and upstream's `fuzz_parser.c`, with a
   `reach-floor`.

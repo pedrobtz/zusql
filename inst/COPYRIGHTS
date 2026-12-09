@@ -52,3 +52,22 @@ xxHash 0.8.0 (src/vendor/libpg_query/vendor/xxhash/)
   Copyright (C) 2012-2020 Yann Collet.
   BSD 2-Clause licence; the full text is in the header comment of
   src/vendor/libpg_query/vendor/xxhash/xxhash.h and xxhash.c.
+
+Test fixtures from third parties
+--------------------------------
+
+The test suite carries data from other projects under
+tests/testthat/fixtures/. libpg_query's own test cases
+(fixtures/libpg_query/) are covered by its entry above. The holder below
+also has a cph entry in DESCRIPTION.
+
+lean-linq at commit 96093f6054838b2654a2391e4ab67e89caccd0b8
+(tests/testthat/fixtures/lean-linq/)
+
+  lean-linq's golden SQL for PostgreSQL and SQLite (Tests/golden/), from
+  https://github.com/palladin/lean-linq, copied by
+  tools/vendor/lean-linq-fixtures.R; postgres-wire.tsv is
+  postgres.golden with lean-linq's own placeholder rewrite applied.
+  Copyright (c) 2026 Nick Palladinos.
+  MIT licence; the full text is in
+  tests/testthat/fixtures/lean-linq/LICENSE.

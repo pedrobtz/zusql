@@ -12,4 +12,4 @@ PKG_CPPFLAGS = $(LIBPG_QUERY_INCLUDES) \
 # one, for a line starting "OBJECTS =" (tools:::.shlib_internal); without it
 # R passes OBJECTS=<src/*.c objects> on make's command line, which overrides
 # the included definition and leaves libpg_query out of the link.
-OBJECTS = zusql.o zusql_pg.o $(LIBPG_QUERY_OBJECTS)
+OBJECTS = zusql.o zusql_common.o zusql_pg.o $(LIBPG_QUERY_OBJECTS)

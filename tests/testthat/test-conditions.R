@@ -70,5 +70,22 @@ test_that("bad arguments are refused", {
   expect_error(zusql_abort(c("a", "b")), "`message`", fixed = TRUE)
   expect_error(zusql_abort(NA_character_), "`message`", fixed = TRUE)
   expect_error(zusql_abort("boom", class = 1L), "`class`", fixed = TRUE)
-  expect_error(zusql_abort("boom", class = NA_character_), "`class`", fixed = TRUE)
+  expect_error(
+    zusql_abort("boom", class = NA_character_),
+    "`class`",
+    fixed = TRUE
+  )
+})
+
+test_that("warnings are zusql_warning, as section 5 says", {
+  cnd <- tryCatch(
+    zusql_warn("careful", dialect = "postgres", input = 2L),
+    warning = function(cnd) cnd
+  )
+  expect_identical(class(cnd), c("zusql_warning", "warning", "condition"))
+  expect_identical(conditionMessage(cnd), "careful")
+  expect_identical(cnd$dialect, "postgres")
+  expect_identical(cnd$input, 2L)
+  expect_null(conditionCall(cnd))
+  expect_warning(zusql_warn("careful"), class = "zusql_warning")
 })

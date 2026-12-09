@@ -17,7 +17,8 @@
 ^pkgdown$
 ^tools/ci-run-tests\.R$
 ^tools/ci-binaries\.R$
-^tests/c/build$
+^tools/alloc-exercise\.R$
+^tests/c/build(-mutation)?$
 # r-actions sanitizers.yml writes its log into the package directory before
 # R CMD build (pedrobtz/r-actions#117)
 ^sanitizer\.log$
