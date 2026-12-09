@@ -30,3 +30,19 @@ zusql_abort <- function(message, class = character(), ..., call = NULL) {
   )
   stop(cnd)
 }
+
+#' Signal a zusql warning
+#'
+#' Builds a condition of class `c(<class>, "zusql_warning", "warning",
+#' "condition")` and signals it with [warning()].
+#'
+#' @inheritParams zusql_abort
+#' @return `NULL`, invisibly, when the warning is not turned into an error.
+#' @noRd
+zusql_warn <- function(message, class = character(), ..., call = NULL) {
+  cnd <- structure(
+    class = c(class, "zusql_warning", "warning", "condition"),
+    c(list(message = message, call = call), list(...))
+  )
+  warning(cnd)
+}
