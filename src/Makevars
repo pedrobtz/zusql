@@ -117,6 +117,6 @@ LIBPG_QUERY_OBJECTS = \
 	vendor/libpg_query/vendor/xxhash/xxhash.o
 # END libpg_query objects
 
-# zusql.o is the only file that includes R; zusql_pg.o is the R-free glue
-# that tests/c builds too (design D9).
-OBJECTS = zusql.o zusql_pg.o $(LIBPG_QUERY_OBJECTS)
+# zusql.o is the only file that includes R; zusql_common.o and zusql_pg.o are
+# the R-free shared layer and glue that tests/c builds too (design D9).
+OBJECTS = zusql.o zusql_common.o zusql_pg.o $(LIBPG_QUERY_OBJECTS)
