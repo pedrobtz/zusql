@@ -179,7 +179,7 @@ at `@v1`:
   `tests/c` runs instrumented), `valgrind.yml`, `lto.yml`, `rchk.yml`,
   `analyzers.yml` (with `skip: src/vendor`: libpg_query is too large for
   `-fanalyzer`), `cran-special.yml`; weekly, Sunday 03:41 UTC.
-- `gctorture.yaml`: `gctorture.yml`, daily 03:17 UTC.
+- `gctorture.yaml`: `gctorture.yml`, weekly, Sunday 03:17 UTC.
 - `vendor.yaml`: `vendor.yml` with `verify: tools/vendor/verify` and
   `must-update: src/vendor/PROVENANCE` (the PROVENANCE layout, not the
   `README` manifest); pull requests and weekly.
