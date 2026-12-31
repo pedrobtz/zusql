@@ -115,7 +115,7 @@
 <ul><li>
 <code>native-checks.yaml</code>: <code>sanitizers.yml</code> (with <code>NOT_CRAN=true</code>, so <code>tests/c</code> runs instrumented), <code>valgrind.yml</code>, <code>lto.yml</code>, <code>rchk.yml</code>, <code>analyzers.yml</code> (with <code>skip: src/vendor</code>: libpg_query is too large for <code>-fanalyzer</code>), <code>cran-special.yml</code>; weekly, Sunday 03:41 UTC.</li>
 <li>
-<code>gctorture.yaml</code>: <code>gctorture.yml</code>, daily 03:17 UTC.</li>
+<code>gctorture.yaml</code>: <code>gctorture.yml</code>, weekly, Sunday 03:17 UTC.</li>
 <li>
 <code>vendor.yaml</code>: <code>vendor.yml</code> with <code>verify: tools/vendor/verify</code> and <code>must-update: src/vendor/PROVENANCE</code> (the PROVENANCE layout, not the <code>README</code> manifest); pull requests and weekly.</li>
 <li>
