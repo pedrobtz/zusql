@@ -3,7 +3,12 @@ on:
   # push after merge would check the same tree again, in every package at
   # once. Main is checked by the schedule below, which skips a commit it has
   # already checked (r-actions README, "Pushes to main").
+  # On a pull request, only `full-ci` runs this, once; the next push does
+  # not (ci.md, Lean PRs). A push still starts the workflow, with every job
+  # skipped and no runner taken, so that it cancels a full run of the commit
+  # it replaces.
   pull_request:
+    types: [synchronize, labeled]
   schedule:
     # Weekly, in the package's slot; never daily (maintainer, 2026-12-31).
     - cron: "17 3 * * 0"
@@ -29,10 +34,8 @@ jobs:
   gctorture:
     if: >-
       github.event_name != 'pull_request'
-      || contains(github.event.pull_request.labels.*.name, 'full-ci')
-      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
-        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
-        || contains(github.event.pull_request.labels.*.name, 'skip-ci:gctorture'))
+      || (github.event.action != 'synchronize'
+        && contains(github.event.pull_request.labels.*.name, 'full-ci'))
     uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@v1
     with:
       profile: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'quick' }}

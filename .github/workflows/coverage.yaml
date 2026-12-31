@@ -1,5 +1,6 @@
 on:
-  pull_request:
+  # Main only, weekly and on demand: no pull request runs coverage
+  # (maintainer, 2026-12-31).
   # Weekly on main rather than on every push to it, and on demand; the
   # badge follows (README, "Pushes to main").
   schedule:
@@ -17,7 +18,7 @@ jobs:
     # Pinned to a commit, not to @v1: this job runs with a repository write
     # token, and a tag is mutable. Update deliberately, with the tag it
     # corresponds to.
-    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@996ffe8fba4bc91e38fbb89c1f7f4271df375505 # v1.55.0 (the v1 tag)
+    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@25ef8ffd7a6d67d412f7b847d96c299c776e1e4b # v1.63.0
     with:
       badge-branch: gh-pages
       badge-path: badges/coverage.svg
