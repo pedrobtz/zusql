@@ -6,7 +6,7 @@
 * `zusql_info()` lists the vendored parts and their versions, and
   `sql_dialects()` lists the dialects with the grammar each parses:
   PostgreSQL so far, through libpg_query 18.1.0 (PostgreSQL 18.6),
-  bundled with five local patches recorded in `src/vendor/PROVENANCE`.
+  bundled with six local patches recorded in `src/vendor/PROVENANCE`.
 
 * `sql_tokens()` lists the tokens of SQL, comments included, with 1-based
   character positions, a class common to every dialect and the dialect's
@@ -30,3 +30,7 @@
   invalid UTF-8 a `zusql_encoding_error`, input over a limit a
   `zusql_limit_error`, SQL the grammar rejects a `zusql_parse_error`, and
   a WARNING PostgreSQL's parser issues a `zusql_warning`.
+
+* Running out of memory inside PostgreSQL's parser is an error, "zusql:
+  out of memory.", after which the next call works; it no longer crashes
+  R (#26).

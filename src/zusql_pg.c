@@ -51,9 +51,10 @@ void zusql_pg_exit(void) {
 
 /* ---- errors */
 
-/* libpg_query's error as zusql's: palloc's "out of memory" (mcxt.c), or a
- * message its strdup() could not copy, is ZUSQL_ENOMEM; everything else
- * the scanner or the grammar raised is ZUSQL_EPARSE. cursorpos is already
+/* libpg_query's error as zusql's: "out of memory", from palloc (mcxt.c) or
+ * from patch 6 when an error could not be copied, or no message at all, is
+ * ZUSQL_ENOMEM; everything else the scanner or the grammar raised is
+ * ZUSQL_EPARSE. cursorpos is already
  * a 1-based character position: libpg_query runs PostgreSQL with UTF-8 as
  * its database encoding, and the scanner counts characters
  * (scanner_errposition()). */
@@ -231,7 +232,11 @@ int zusql_pg_add_warnings(zusql_result *r, int input, const char *buffer) {
 /* ---- statements */
 
 int zusql_pg_statements(zusql_result *r, int input, const char *s, size_t len) {
+  /* NULL when libpg_query could not set up its memory context (patch 6). */
   MemoryContext ctx = pg_query_enter_memory_context();
+  if (ctx == NULL) {
+    return zusql_fail(r, ZUSQL_ENOMEM, input, 0, NULL);
+  }
   PgQueryInternalParsetreeAndError p = pg_query_raw_parse(s, PG_QUERY_PARSE_DEFAULT);
   int status = ZUSQL_OK;
   if (p.error != NULL) {

@@ -540,8 +540,11 @@ largest, 1.1 MB, 0.34 MB compressed.
 
 Properties that conflict with CRAN are patched in `tools/patches/` and
 listed in `src/vendor/PROVENANCE`, so vendor verification checks
-"upstream plus exactly these patches". If the libpg_query patches pass a
-few hundred lines, the alternative build of D19 becomes the plan.
+"upstream plus exactly these patches". If the libpg_query patches pass
+about a thousand changed lines, the alternative build of D19 becomes the
+plan. Raised from "a few hundred" on 2026-12-09 (#26): out-of-memory
+safety is a property CRAN's checks and zusql's assurance require, and
+patch 6, an upstream candidate, takes the series to about 500.
 
 - **libpg_query, stderr redirection.** `pg_query_parse.c` and its
   siblings point the process's `STDERR_FILENO` at a pipe with `dup()` and
@@ -606,6 +609,51 @@ is described in its own header and listed in `src/vendor/PROVENANCE`:
 `win32.h` defines it): PostgreSQL marks three PL/pgSQL functions
 `visibility("default")` through that macro, which `$(C_VISIBILITY)` does
 not override, so they would be exported beside `R_init_zusql`.
+
+**Patch 6 (2026-12-09, #26).** `0006-alloc-failure`, about 270 changed
+lines, makes an allocation that fails inside the calls zusql makes an
+"out of memory" error instead of a crash; the series is now about 500
+changed lines. Stage 2's alloc-failure sweep found 13 crashes in
+libpg_query's wrappers: `pg_query_enter_memory_context()` initialised
+libpg_query and created the call's context with no `PG_TRY` around
+them, so a failure there was an error with no handler, which patch 2
+traps; and the `PG_CATCH` blocks and the token and split arrays used
+`malloc()` and `strdup()` unchecked. In the patch:
+
+- `pg_query_enter_memory_context()` runs under its own `PG_TRY` and
+  returns NULL when memory runs out. A first initialisation that failed
+  half way is undone (`pg_query_init()` sets its flag only once it has
+  worked), so the next call initialises again.
+- `pg_query_make_error_from_catch()` copies the error a `PG_CATCH`
+  block handles under a nested `PG_TRY`, with each allocation checked.
+  Its fallback is `pg_query_make_error("out of memory")`, named as
+  upstream's open pull request #410 names it, whose own fallback is a
+  static error that `pg_query_free_error()` leaves alone.
+- `pg_query_scan_tokens()` and `pg_query_split_with_scanner()` check
+  their arrays; the split array is zeroed, so a result that an error
+  stops part way is freed whole.
+
+`zusql_pg_statements()`, the glue's one direct caller of
+`pg_query_enter_memory_context()`, checks for NULL too. Upstream's
+pull request #394, merged after 18.1.0, frees the parse before copying
+the error in `pg_query_parse.c`; the next re-pin refreshes the patch
+around it.
+
+Decided on 2026-12-09: all twelve callers of
+`pg_query_enter_memory_context()` in libpg_query check for NULL, not
+only the three zusql calls. The patch changes that function's contract,
+and a caller left as it was would go on with no context, a crash where
+upstream at least trapped. The other unchecked allocations stay in the
+wrappers zusql does not call yet: `pg_query_parse()` and its protobuf
+form, `pg_query_scan()`, fingerprint, normalize, deparse, summary,
+PL/pgSQL, `pg_query_split_with_parser()` and
+`pg_query_is_utility_stmt()`. They are compiled and linked, but no R
+call reaches them. The pull request that first calls one (Stage 3:
+`pg_query_parse()` and protobuf; Stage 4: fingerprint, normalize,
+deparse and PL/pgSQL; Stage 5: summary) extends patch 6 to its
+allocations, adds its source to `tests/c/GNUmakefile`'s `ALLOC_SOURCES`
+and its calls to `tests/c/test_alloc.c`, and adds them to
+`tools/alloc-exercise.R`.
 
 ## 5. Public R API (proposed)
 
@@ -1006,6 +1054,15 @@ In detail:
   protobuf to `sql_deparse()`; invalid UTF-8; every `sql_limits()`
   field. Each is an error, none a crash under ASan, UBSan or valgrind;
   `ZUSQL_SKIP_HEAVY` skips the large cases.
+- **Allocation failure** (2026-12-09, #26). `tests/c/test_alloc.c`
+  fails each allocation of the calls zusql makes into libpg_query and
+  its own layer in turn, alone and with every later one, on small inputs
+  and a SELECT of 20,000 items. Its oracle is the same workload run with
+  none failed: each call gives that result or `ZUSQL_ENOMEM`, and the
+  next run with none failed gives it again. `alloc-failure.yml` fails
+  each allocation of `tools/alloc-exercise.R`, R's own included, and
+  requires each run that reaches zusql's "out of memory" to retry and get
+  the right result.
 - **Hygiene.** Only `R_init_zusql` is exported (`zubin`'s `abi` test);
   no parse changes the process's file descriptors; no C++ exception
   reaches R; the generated parsers regenerate byte for byte from their
@@ -1040,7 +1097,9 @@ any of them.
   vendoring stage on 2026-12-09: five patches, the two plus one for the
   compiler warnings R CMD check counts, one making `pg_query_exit()`
   safe for `R_unload_zusql`, and D18's `pg_config.h` patch for MinGW's
-  format checks (§4.6, "As vendored").
+  format checks (§4.6, "As vendored"). Amended again on 2026-12-09
+  (#26): six, with `0006-alloc-failure`, so that running out of memory
+  is an error and not a crash (§4.6, "Patch 6").
 - **D3 (C).** A minimal JSON walker in C builds PostgreSQL's node table,
   not `zujson`: the JSON is the vendored code's own output, `zujson` has
   no C API, and its list route costs a second pass and a depth cap.

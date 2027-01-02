@@ -28,6 +28,12 @@ pg_query_deparse_protobuf_opts(PgQueryProtobuf parse_tree, PostgresDeparseOpts o
 	PgQueryDeparseResult result = {0};
 	MemoryContext ctx = pg_query_enter_memory_context();
 
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
+
 	PG_TRY();
 	{
 		StringInfoData str;

@@ -31,6 +31,12 @@ pg_query_is_utility_stmt(const char *query)
 	PgQueryIsUtilityResult result = {0};
 	MemoryContext ctx = pg_query_enter_memory_context();
 
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
+
 	PgQueryInternalParsetreeAndError parsetree_and_error = pg_query_raw_parse(query, 0);
 
 	if (parsetree_and_error.error)

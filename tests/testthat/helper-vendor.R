@@ -90,6 +90,23 @@ run_c_tests <- function(root) {
       ),
       1L
     ),
+    # test_alloc's (#26), "alloc ok N" or "alloc FAILED k of N", last, and
+    # its count of the allocations it swept.
+    alloc = utils::tail(
+      c(
+        "",
+        grep("^alloc (ok [0-9]+|FAILED [0-9]+ of [0-9]+)$", out, value = TRUE)
+      ),
+      1L
+    ),
+    alloc_swept = suppressWarnings(as.integer(sub(
+      "^alloc: ([0-9]+) allocations swept.*$",
+      "\\1",
+      utils::tail(
+        c("", grep("^alloc: [0-9]+ allocations swept", out, value = TRUE)),
+        1L
+      )
+    ))),
     fails = grep("^FAIL ", out, value = TRUE),
     stdout = captured("captured-stdout"),
     stderr = captured("captured-stderr")

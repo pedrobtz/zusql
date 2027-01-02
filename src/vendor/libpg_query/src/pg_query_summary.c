@@ -968,6 +968,12 @@ pg_query_summary(const char *input, int parser_options, int truncate_limit)
 	PgQuerySummaryParseResult result = {0};
 	MemoryContext ctx = pg_query_enter_memory_context();
 
+	if (ctx == NULL)
+	{
+		result.error = pg_query_make_error("out of memory");
+		return result;
+	}
+
 	PG_TRY();
 	{
 		PgQuerySummaryParseResultInternal internal_result =

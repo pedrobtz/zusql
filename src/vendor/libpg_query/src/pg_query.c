@@ -46,7 +46,6 @@ static void pg_query_exit_stack_depth_check(void);
 void pg_query_init(void)
 {
 	if (pg_query_initialized != 0) return;
-	pg_query_initialized = 1;
 
 	MemoryContextInit();
 	SetDatabaseEncoding(PG_UTF8);
@@ -55,6 +54,7 @@ void pg_query_init(void)
 	pthread_key_create(&pg_query_thread_exit_key, pg_query_thread_exit);
 	pthread_setspecific(pg_query_thread_exit_key, TopMemoryContext);
 #endif
+	pg_query_initialized = 1;	/* zusql: once it has worked */
 }
 
 void pg_query_free_top_memory_context(MemoryContext context)
@@ -107,18 +107,43 @@ void pg_query_exit(void)
 	pg_query_free_top_memory_context(TopMemoryContext);
 }
 
+/*
+ * zusql: NULL when memory runs out, instead of an error that no PG_TRY
+ * catches; every caller returns pg_query_make_error("out of memory") then.
+ * A first initialisation that fails is undone, so the next call tries again.
+ */
 MemoryContext pg_query_enter_memory_context(void)
 {
-	MemoryContext ctx = NULL;
+	MemoryContext volatile ctx = NULL;
 
-	pg_query_init();
-	pg_query_enter_stack_depth_check();
+	PG_TRY();
+	{
+		pg_query_init();
+		pg_query_enter_stack_depth_check();
 
-	Assert(CurrentMemoryContext == TopMemoryContext);
-	ctx = AllocSetContextCreate(TopMemoryContext,
-								"pg_query",
-								ALLOCSET_DEFAULT_SIZES);
-	MemoryContextSwitchTo(ctx);
+		Assert(CurrentMemoryContext == TopMemoryContext);
+		ctx = AllocSetContextCreate(TopMemoryContext,
+									"pg_query",
+									ALLOCSET_DEFAULT_SIZES);
+		MemoryContextSwitchTo(ctx);
+	}
+	PG_CATCH();
+	{
+		if (ErrorContext != NULL)
+		{
+			FlushErrorState();
+			MemoryContextSwitchTo(TopMemoryContext);
+		}
+		else if (TopMemoryContext != NULL)
+		{
+			/* MemoryContextInit() failed half way: elog.c jumped here with
+			 * no error data, as it does before ErrorContext exists */
+			pg_query_free_top_memory_context(TopMemoryContext);
+		}
+		pg_query_exit_stack_depth_check();
+		ctx = NULL;
+	}
+	PG_END_TRY();
 
 	return ctx;
 }
@@ -134,8 +159,87 @@ void pg_query_exit_memory_context(MemoryContext ctx)
 	pg_query_exit_stack_depth_check();
 }
 
+/*
+ * zusql: what pg_query_make_error() returns when it cannot allocate; static,
+ * so that pg_query_free_error() leaves it alone.
+ */
+static PgQueryError pg_query_out_of_memory_error = {
+	.message = (char *) "out of memory",
+	.funcname = (char *) "",
+	.filename = (char *) "",
+};
+
+/*
+ * zusql: an error that did not come from a Postgres error report, with every
+ * field set, as upstream's open pull request #410 has it; and when that
+ * cannot be allocated, a static "out of memory" error.
+ */
+PgQueryError *pg_query_make_error(const char *message)
+{
+	PgQueryError *error = calloc(1, sizeof(PgQueryError));
+
+	if (error == NULL)
+		return &pg_query_out_of_memory_error;
+	error->message = strdup(message);
+	error->funcname = strdup("");
+	error->filename = strdup("");
+	if (error->message == NULL || error->funcname == NULL || error->filename == NULL)
+	{
+		pg_query_free_error(error);
+		return &pg_query_out_of_memory_error;
+	}
+	return error;
+}
+
+/*
+ * zusql: the error a PG_CATCH block is handling, copied out of the memory
+ * context and flushed. What the catch blocks did inline, with each
+ * allocation checked: when copying runs out of memory, which is likely when
+ * the error is itself "out of memory", the result is
+ * pg_query_make_error("out of memory"). Never raises.
+ */
+PgQueryError *pg_query_make_error_from_catch(MemoryContext context)
+{
+	PgQueryError *volatile error = NULL;
+
+	PG_TRY();
+	{
+		ErrorData  *error_data;
+
+		MemoryContextSwitchTo(context);
+		error_data = CopyErrorData();
+
+		// Note: This is intentionally malloc so exiting the memory context doesn't free this
+		error = calloc(1, sizeof(PgQueryError));
+		if (error != NULL)
+		{
+			error->message = strdup(error_data->message);
+			error->filename = strdup(error_data->filename);
+			error->funcname = strdup(error_data->funcname);
+			error->lineno = error_data->lineno;
+			error->cursorpos = error_data->cursorpos;
+			if (error->message == NULL || error->filename == NULL || error->funcname == NULL)
+			{
+				pg_query_free_error(error);
+				error = NULL;
+			}
+		}
+	}
+	PG_CATCH();
+	{
+		/* CopyErrorData() ran out of memory; nothing was malloc'd */
+	}
+	PG_END_TRY();
+
+	MemoryContextSwitchTo(context);
+	FlushErrorState();
+	return error != NULL ? error : pg_query_make_error("out of memory");
+}
+
 void pg_query_free_error(PgQueryError *error)
 {
+	if (error == &pg_query_out_of_memory_error)
+		return;					/* zusql: static */
 	free(error->message);
 	free(error->funcname);
 	free(error->filename);
